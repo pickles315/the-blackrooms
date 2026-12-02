@@ -8,76 +8,189 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.SplittableRandom;
 
 /**
- * First-pass deterministic room generator for the space above the Overworld.
- * Neighboring chunks derive matching door openings from their shared border.
+ * Deterministic room generation for the space above the Overworld.
+ * Large region cells choose a generation style, while smaller density cells
+ * create clustered "veins" instead of isolated, evenly scattered rooms.
  */
 public final class RoomWorldGenerator {
     public static final int ROOM_FLOOR_Y = 320;
     private static final int WALL_HEIGHT = 4;
     private static final int DOOR_WIDTH = 2;
     private static final int DOOR_HEIGHT = 2;
+    private static final int REGION_SIZE = 8;
+    private static final int CLUSTER_SIZE = 4;
+
+    private enum RoomBiome {
+        CUBICLES(0.78, 0.72, 0.58, 0.35),
+        GRAVEYARD(0.16, 0.12, 0.10, 0.08),
+        THE_HALLS(0.43, 0.38, 0.28, 0.22),
+        MAZE(0.88, 0.90, 0.82, 0.76);
+
+        final double wallChance;
+        final double extensionChance;
+        final double extraWallChance;
+        final double doorwayChance;
+
+        RoomBiome(double wallChance, double extensionChance,
+                  double extraWallChance, double doorwayChance) {
+            this.wallChance = wallChance;
+            this.extensionChance = extensionChance;
+            this.extraWallChance = extraWallChance;
+            this.doorwayChance = doorwayChance;
+        }
+    }
 
     private RoomWorldGenerator() {
     }
 
-    /** Builds a lightweight placement plan; actual block changes are spread across ticks. */
+    /** Creates a deterministic block placement plan; placement is spread across server ticks. */
     public static List<BlockPos> createPlan(ServerLevel level, LevelChunk chunk) {
         List<BlockPos> positions = new ArrayList<>();
         if (level.dimension() != Level.OVERWORLD) {
             return positions;
         }
 
+        int chunkX = chunk.getPos().x;
+        int chunkZ = chunk.getPos().z;
         int startX = chunk.getPos().getMinBlockX();
         int startZ = chunk.getPos().getMinBlockZ();
         long seed = level.getSeed();
 
+        RoomBiome biome = biomeAt(seed, chunkX, chunkZ);
+        double cluster = clusterStrength(seed, chunkX, chunkZ);
+        double density = cluster * biome.wallChance;
+
+        // The continuous floor makes the generated area feel like one vast place.
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 positions.add(new BlockPos(startX + x, ROOM_FLOOR_Y, startZ + z));
             }
         }
 
-        for (int offset = 0; offset < 16; offset++) {
-            addWallColumn(positions, seed, startX, startZ, offset, true, false);
-            addWallColumn(positions, seed, startX, startZ, offset, true, true);
-            addWallColumn(positions, seed, startX, startZ, offset, false, false);
-            addWallColumn(positions, seed, startX, startZ, offset, false, true);
+        // Each shared border is calculated from its world coordinates, so both
+        // neighboring rooms agree on the same wall segments and door openings.
+        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 0);
+        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 1);
+        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 2);
+        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 3);
+
+        // Interior partitions are more common in Cubicles and especially Maze.
+        SplittableRandom random = new SplittableRandom(mix(seed
+                ^ (long) chunkX * 341873128712L
+                ^ (long) chunkZ * 132897987541L ^ 0x6A09E667F3BCC909L));
+
+        int interiorAttempts = biome == RoomBiome.MAZE ? 5
+                : biome == RoomBiome.CUBICLES ? 3
+                : biome == RoomBiome.THE_HALLS ? 2 : 1;
+
+        for (int i = 0; i < interiorAttempts; i++) {
+            if (random.nextDouble() >= biome.extraWallChance * cluster) {
+                continue;
+            }
+
+            boolean alongX = random.nextBoolean();
+            int fixed = 3 + random.nextInt(10);
+            int from = 1 + random.nextInt(5);
+            int length = 5 + random.nextInt(10);
+            boolean doorway = random.nextDouble() < biome.doorwayChance;
+            int doorStart = from + random.nextInt(Math.max(1, length - DOOR_WIDTH + 1));
+
+            for (int offset = from; offset < Math.min(15, from + length); offset++) {
+                for (int height = 1; height <= WALL_HEIGHT; height++) {
+                    if (doorway && offset >= doorStart && offset < doorStart + DOOR_WIDTH
+                            && height <= DOOR_HEIGHT) {
+                        continue;
+                    }
+                    int x = alongX ? startX + offset : startX + fixed;
+                    int z = alongX ? startZ + fixed : startZ + offset;
+                    positions.add(new BlockPos(x, ROOM_FLOOR_Y + height, z));
+                }
+            }
         }
+
         return positions;
     }
 
-    private static void addWallColumn(List<BlockPos> positions, long seed, int startX,
-                                      int startZ, int offset, boolean northSouth,
-                                      boolean farSide) {
-        int x = northSouth ? startX + offset : startX + (farSide ? 15 : 0);
-        int z = northSouth ? startZ + (farSide ? 15 : 0) : startZ + offset;
+    /**
+     * side: 0=north, 1=south, 2=west, 3=east.
+     * The shared edge seed makes generation identical from either chunk.
+     */
+    private static void addBoundary(List<BlockPos> positions, long seed, int chunkX,
+                                    int chunkZ, RoomBiome biome, double cluster, int side) {
+        int neighborX = chunkX + (side == 2 ? -1 : side == 3 ? 1 : 0);
+        int neighborZ = chunkZ + (side == 0 ? -1 : side == 1 ? 1 : 0);
+        RoomBiome neighborBiome = biomeAt(seed, neighborX, neighborZ);
+        double neighborCluster = clusterStrength(seed, neighborX, neighborZ);
 
-        boolean doorway = isDoorway(seed, startX, startZ, northSouth, farSide)
-                && offset >= 7 && offset < 7 + DOOR_WIDTH;
+        // A wall can continue from the neighboring room. The stronger of the
+        // two room styles influences this shared boundary, creating long runs.
+        double chance = Math.max(biome.wallChance * cluster,
+                neighborBiome.wallChance * neighborCluster);
+        double extension = Math.max(biome.extensionChance, neighborBiome.extensionChance);
+        long edgeX = side == 2 ? chunkX : side == 3 ? chunkX + 1L : chunkX;
+        long edgeZ = side == 0 ? chunkZ : side == 1 ? chunkZ + 1L : chunkZ;
+        long orientation = (side < 2) ? 0x4F1BBCDCBFA54001L : 0x369DEA0F31A53F85L;
+        long edgeSeed = mix(seed ^ edgeX * 341873128712L
+                ^ edgeZ * 132897987541L ^ orientation);
+        SplittableRandom random = new SplittableRandom(edgeSeed);
 
-        for (int height = 1; height <= WALL_HEIGHT; height++) {
-            if (doorway && height <= DOOR_HEIGHT) {
-                continue;
+        // One primary wall is possible on each side; extra segments make
+        // rooms less uniform without forcing all four sides to be enclosed.
+        int segments = 1;
+        if (random.nextDouble() < chance * extension) segments++;
+        if (random.nextDouble() < chance * 0.28) segments++;
+        for (int segment = 0; segment < segments; segment++) {
+            if (segment == 0 && random.nextDouble() >= chance) continue;
+            if (segment > 0 && random.nextDouble() >= chance * 0.65) continue;
+
+            int start = random.nextInt(0, 12);
+            int length = 3 + random.nextInt(14 - start);
+            boolean doorway = random.nextDouble()
+                    < Math.max(biome.doorwayChance, neighborBiome.doorwayChance);
+            int doorStart = start + random.nextInt(Math.max(1, length - DOOR_WIDTH + 1));
+
+            for (int offset = start; offset < Math.min(16, start + length); offset++) {
+                for (int height = 1; height <= WALL_HEIGHT; height++) {
+                    if (doorway && offset >= doorStart && offset < doorStart + DOOR_WIDTH
+                            && height <= DOOR_HEIGHT) {
+                        continue;
+                    }
+                    int x = (side < 2) ? chunkX * 16 + offset
+                            : chunkX * 16 + (side == 2 ? 0 : 15);
+                    int z = (side < 2) ? chunkZ * 16 + (side == 0 ? 0 : 15)
+                            : chunkZ * 16 + offset;
+                    positions.add(new BlockPos(x, ROOM_FLOOR_Y + height, z));
+                }
             }
-            positions.add(new BlockPos(x, ROOM_FLOOR_Y + height, z));
         }
     }
 
-    public static void placeBlock(ServerLevel level, BlockPos pos) {
-        // Flag 2 updates clients without triggering unnecessary neighbor physics.
-        level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+    /** Assigns broad 8x8-chunk regions a stable generation biome. */
+    private static RoomBiome biomeAt(long seed, int chunkX, int chunkZ) {
+        int regionX = Math.floorDiv(chunkX, REGION_SIZE);
+        int regionZ = Math.floorDiv(chunkZ, REGION_SIZE);
+        long value = mix(seed ^ (long) regionX * 0x632BE59BD9B4E019L
+                ^ (long) regionZ * 0x9E3779B97F4A7C15L ^ 0xD1B54A32D192ED03L);
+        return RoomBiome.values()[(int) Math.floorMod(value, RoomBiome.values().length)];
     }
 
-    private static boolean isDoorway(long seed, int startX, int startZ,
-                                     boolean northSouth, boolean farSide) {
-        long borderX = northSouth ? startX : startX + (farSide ? 16 : 0);
-        long borderZ = northSouth ? startZ + (farSide ? 16 : 0) : startZ;
-        long orientation = northSouth ? 0x4F1BBCDCBFA54001L : 0x369DEA0F31A53F85L;
-        long value = mix(seed ^ borderX * 341873128712L
-                ^ borderZ * 132897987541L ^ orientation);
-        return Math.floorMod(value, 100) < 68;
+    /** Coarse 4x4-chunk density cells form connected clusters or sparse gaps. */
+    private static double clusterStrength(long seed, int chunkX, int chunkZ) {
+        int cellX = Math.floorDiv(chunkX, CLUSTER_SIZE);
+        int cellZ = Math.floorDiv(chunkZ, CLUSTER_SIZE);
+        long value = mix(seed ^ (long) cellX * 0x94D049BB133111EBL
+                ^ (long) cellZ * 0xBF58476D1CE4E5B9L ^ 0xA24BAED4963EE407L);
+        double roll = (value >>> 11) * 0x1.0p-53;
+        if (roll < 0.22) return 0.12; // broad empty pockets
+        if (roll < 0.48) return 0.48; // thin veins / scattered rooms
+        return 0.95;                  // dense clustered regions
+    }
+
+    public static void placeBlock(ServerLevel level, BlockPos pos) {
+        level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
     }
 
     private static long mix(long value) {
