@@ -140,11 +140,17 @@ public final class RoomWorldGenerator {
 
     private static List<BlockPos> toPlan(BitSet positions, int startX, int startZ) {
         List<BlockPos> plan = new ArrayList<>(positions.cardinality());
+        BlockPos completionMarker = new BlockPos(startX + 8, ROOM_FLOOR_Y, startZ + 8);
         for (int index = positions.nextSetBit(0); index >= 0; index = positions.nextSetBit(index + 1)) {
             int layer = index / 256;
             int cell = index % 256;
-            plan.add(new BlockPos(startX + cell % 16, ROOM_FLOOR_Y + layer, startZ + cell / 16));
+            BlockPos pos = new BlockPos(startX + cell % 16, ROOM_FLOOR_Y + layer, startZ + cell / 16);
+            // The center floor block is the chunk-completion marker checked on
+            // load. Place it last so an interrupted/partially generated chunk
+            // is retried instead of being incorrectly treated as complete.
+            if (!pos.equals(completionMarker)) plan.add(pos);
         }
+        plan.add(completionMarker);
         return plan;
     }
 
