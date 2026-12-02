@@ -4,7 +4,8 @@
   "package": "com.pickles315.blackrooms.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "SkyRendererMixin"
+    "SkyRendererMixin",
+    "FogRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
