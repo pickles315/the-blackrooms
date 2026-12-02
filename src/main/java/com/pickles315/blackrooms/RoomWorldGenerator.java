@@ -8,6 +8,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.SplittableRandom;
 
 /**
@@ -17,6 +19,7 @@ import java.util.SplittableRandom;
  */
 public final class RoomWorldGenerator {
     public static final int ROOM_FLOOR_Y = 320;
+    public static final int ROOM_ROOF_Y = ROOM_FLOOR_Y + 5;
     private static final int WALL_HEIGHT = 4;
     private static final int DOOR_WIDTH = 2;
     private static final int DOOR_HEIGHT = 2;
@@ -48,7 +51,7 @@ public final class RoomWorldGenerator {
 
     /** Creates a deterministic block placement plan; placement is spread across server ticks. */
     public static List<BlockPos> createPlan(ServerLevel level, LevelChunk chunk) {
-        List<BlockPos> positions = new ArrayList<>();
+        Set<BlockPos> positions = new LinkedHashSet<>();
         if (level.dimension() != Level.OVERWORLD) {
             return positions;
         }
@@ -61,12 +64,19 @@ public final class RoomWorldGenerator {
 
         RoomBiome biome = biomeAt(seed, chunkX, chunkZ);
         double cluster = clusterStrength(seed, chunkX, chunkZ);
-        double density = cluster * biome.wallChance;
-
+        
         // The continuous floor makes the generated area feel like one vast place.
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 positions.add(new BlockPos(startX + x, ROOM_FLOOR_Y, startZ + z));
+            }
+        }
+
+        // A glass roof closes each generated room while allowing the later
+        // client-side rendering pass to hide it from players inside the Backrooms.
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                positions.add(new BlockPos(startX + x, ROOM_ROOF_Y, startZ + z));
             }
         }
 
@@ -111,14 +121,14 @@ public final class RoomWorldGenerator {
             }
         }
 
-        return positions;
+        return new ArrayList<>(positions);
     }
 
     /**
      * side: 0=north, 1=south, 2=west, 3=east.
      * The shared edge seed makes generation identical from either chunk.
      */
-    private static void addBoundary(List<BlockPos> positions, long seed, int chunkX,
+    private static void addBoundary(Set<BlockPos> positions, long seed, int chunkX,
                                     int chunkZ, RoomBiome biome, double cluster, int side) {
         int neighborX = chunkX + (side == 2 ? -1 : side == 3 ? 1 : 0);
         int neighborZ = chunkZ + (side == 0 ? -1 : side == 1 ? 1 : 0);
@@ -190,7 +200,12 @@ public final class RoomWorldGenerator {
     }
 
     public static void placeBlock(ServerLevel level, BlockPos pos) {
-        level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+        // Glass is used for the ceiling so it does not create the heavy opaque
+        // shadow that a solid stone roof would cast over the Overworld.
+        var state = pos.getY() == ROOM_ROOF_Y
+                ? Blocks.GLASS.defaultBlockState()
+                : Blocks.STONE.defaultBlockState();
+        level.setBlock(pos, state, 2);
     }
 
     private static long mix(long value) {
