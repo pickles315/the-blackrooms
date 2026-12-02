@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
 
 /** Client-side player-height visibility control for Backrooms blocks. */
 public final class BlackroomsClient implements ClientModInitializer {
@@ -33,7 +34,8 @@ public final class BlackroomsClient implements ClientModInitializer {
                         BlockPos pos = new BlockPos(x, RoomWorldGenerator.ROOM_FLOOR_Y, z);
                         BlockState state = client.level.getBlockState(pos);
                         if (state.getBlock() == Blackrooms.BACKROOMS_BLOCK) {
-                            client.levelRenderer.blockChanged(client.level, pos, state, state, 3);
+                            client.level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                            client.level.setBlock(pos, state, 3);
                         }
                     }
                 }
