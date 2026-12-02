@@ -10,10 +10,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.chunk.LevelChunk;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,6 +21,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class Blackrooms implements ModInitializer {
     public static final String MOD_ID = "blackrooms";
@@ -36,9 +37,16 @@ public final class Blackrooms implements ModInitializer {
                     .setId(BACKROOMS_BLOCK_KEY)
     );
 
-    // Higher throughput makes floors, walls, and the new roof finish sooner,
-    // while still spreading placement over multiple server ticks.
-    private static final int BLOCKS_PER_TICK = 512;
+    // Process a larger batch, but cap the work by elapsed time to avoid long
+    // server-tick stalls when several chunks enter the generation queue.
+    private static final int MAX_BLOCKS_PER_TICK = 8192;
+    private static final long GENERATION_BUDGET_NANOS = 6_000_000L;
+    private static final ExecutorService PLANNER = Executors.newFixedThreadPool(
+            Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), runnable -> {
+                Thread thread = new Thread(runnable, "blackrooms-planner");
+                thread.setDaemon(true);
+                return thread;
+            });
     private static final Map<ServerLevel, Queue<GenerationTask>> PENDING =
             new IdentityHashMap<>();
 
@@ -49,14 +57,17 @@ public final class Blackrooms implements ModInitializer {
                 BACKROOMS_BLOCK_ID, BACKROOMS_BLOCK);
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
-            // Never place a full room directly inside the chunk-load callback.
-            if (generated) {
-                List<BlockPos> plan = RoomWorldGenerator.createPlan(level, chunk);
-                if (!plan.isEmpty()) {
-                    PENDING.computeIfAbsent(level, ignored -> new ArrayDeque<>())
-                            .add(new GenerationTask(level, plan.iterator()));
-                }
-            }
+            if (!generated || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+            int chunkX = chunk.getPos().x();
+            int chunkZ = chunk.getPos().z();
+            long seed = level.getSeed();
+            CompletableFuture.supplyAsync(() -> RoomWorldGenerator.createPlan(seed, chunkX, chunkZ), PLANNER)
+                    .thenAccept(plan -> level.getServer().execute(() -> {
+                        if (!plan.isEmpty()) {
+                            PENDING.computeIfAbsent(level, ignored -> new ArrayDeque<>())
+                                    .add(new GenerationTask(level, plan.iterator()));
+                        }
+                    }));
         });
 
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
@@ -65,13 +76,18 @@ public final class Blackrooms implements ModInitializer {
                 return;
             }
 
-            int remaining = BLOCKS_PER_TICK;
-            while (remaining > 0 && !queue.isEmpty()) {
+            long deadline = System.nanoTime() + GENERATION_BUDGET_NANOS;
+            int placed = 0;
+            while (placed < MAX_BLOCKS_PER_TICK
+                    && System.nanoTime() < deadline
+                    && !queue.isEmpty()) {
                 GenerationTask task = queue.peek();
 
-                while (remaining > 0 && task.positions.hasNext()) {
+                while (placed < MAX_BLOCKS_PER_TICK
+                        && System.nanoTime() < deadline
+                        && task.positions.hasNext()) {
                     RoomWorldGenerator.placeBlock(task.level, task.positions.next());
-                    remaining--;
+                    placed++;
                 }
 
                 if (!task.positions.hasNext()) {

@@ -1,15 +1,10 @@
 package com.pickles315.blackrooms;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
-import java.util.LinkedHashSet;
-import java.util.Set;
 import java.util.SplittableRandom;
 
 /**
@@ -50,17 +45,10 @@ public final class RoomWorldGenerator {
     }
 
     /** Creates a deterministic block placement plan; placement is spread across server ticks. */
-    public static List<BlockPos> createPlan(ServerLevel level, LevelChunk chunk) {
-        Set<BlockPos> positions = new LinkedHashSet<>();
-        if (level.dimension() != Level.OVERWORLD) {
-            return List.of();
-        }
-
-        int chunkX = chunk.getPos().x();
-        int chunkZ = chunk.getPos().z();
-        int startX = chunk.getPos().getMinBlockX();
-        int startZ = chunk.getPos().getMinBlockZ();
-        long seed = level.getSeed();
+    public static List<BlockPos> createPlan(long seed, int chunkX, int chunkZ) {
+        BitSet positions = new BitSet(6 * 16 * 16);
+        int startX = chunkX * 16;
+        int startZ = chunkZ * 16;
 
         RoomBiome biome = biomeAt(seed, chunkX, chunkZ);
         double cluster = clusterStrength(seed, chunkX, chunkZ);
@@ -68,7 +56,7 @@ public final class RoomWorldGenerator {
         // The continuous floor makes the generated area feel like one vast place.
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                positions.add(new BlockPos(startX + x, ROOM_FLOOR_Y, startZ + z));
+                mark(positions, startX, startZ, startX + x, ROOM_FLOOR_Y, startZ + z);
             }
         }
 
@@ -76,16 +64,16 @@ public final class RoomWorldGenerator {
         // client-side visibility controlled by the player's height.
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                positions.add(new BlockPos(startX + x, ROOM_ROOF_Y, startZ + z));
+                mark(positions, startX, startZ, startX + x, ROOM_ROOF_Y, startZ + z);
             }
         }
 
         // Each shared border is calculated from its world coordinates, so both
         // neighboring rooms agree on the same wall segments and door openings.
-        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 0);
-        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 1);
-        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 2);
-        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 3);
+        addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 0);
+        addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 1);
+        addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 2);
+        addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 3);
 
         // Interior partitions are more common in Cubicles and especially Maze.
         SplittableRandom random = new SplittableRandom(mix(seed
@@ -116,19 +104,25 @@ public final class RoomWorldGenerator {
                     }
                     int x = alongX ? startX + offset : startX + fixed;
                     int z = alongX ? startZ + fixed : startZ + offset;
-                    positions.add(new BlockPos(x, ROOM_FLOOR_Y + height, z));
+                    mark(positions, startX, startZ, x, ROOM_FLOOR_Y + height, z);
                 }
             }
         }
 
-        return new ArrayList<>(positions);
+        List<BlockPos> plan = new ArrayList<>(positions.cardinality());
+        for (int index = positions.nextSetBit(0); index >= 0; index = positions.nextSetBit(index + 1)) {
+            int layer = index / 256;
+            int cell = index % 256;
+            plan.add(new BlockPos(startX + cell % 16, ROOM_FLOOR_Y + layer, startZ + cell / 16));
+        }
+        return plan;
     }
 
     /**
      * side: 0=north, 1=south, 2=west, 3=east.
      * The shared edge seed makes generation identical from either chunk.
      */
-    private static void addBoundary(Set<BlockPos> positions, long seed, int chunkX,
+    private static void addBoundary(BitSet positions, int startX, int startZ, long seed, int chunkX,
                                     int chunkZ, RoomBiome biome, double cluster, int side) {
         int neighborX = chunkX + (side == 2 ? -1 : side == 3 ? 1 : 0);
         int neighborZ = chunkZ + (side == 0 ? -1 : side == 1 ? 1 : 0);
@@ -172,9 +166,16 @@ public final class RoomWorldGenerator {
                             : chunkX * 16 + (side == 2 ? 0 : 15);
                     int z = (side < 2) ? chunkZ * 16 + (side == 0 ? 0 : 15)
                             : chunkZ * 16 + offset;
-                    positions.add(new BlockPos(x, ROOM_FLOOR_Y + height, z));
+                    mark(positions, startX, startZ, x, ROOM_FLOOR_Y + height, z);
                 }
             }
+        }
+    }
+
+    private static void mark(BitSet positions, int startX, int startZ, int worldX, int y, int worldZ) {
+        int x = worldX - startX, z = worldZ - startZ, layer = y - ROOM_FLOOR_Y;
+        if (x >= 0 && x < 16 && z >= 0 && z < 16 && layer >= 0 && layer < 6) {
+            positions.set(layer * 256 + z * 16 + x);
         }
     }
 
