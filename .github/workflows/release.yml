@@ -19,6 +19,10 @@ jobs:
     name: Publish built JAR
     runs-on: ubuntu-latest
     steps:
+      - name: Check out repository
+        if: ${{ github.event.workflow_run.event == 'push' }}
+        uses: actions/checkout@v4
+
       - name: Ignore pull request builds
         if: ${{ github.event.workflow_run.event != 'push' }}
         run: echo 'This was not a push build; release will be skipped.'
