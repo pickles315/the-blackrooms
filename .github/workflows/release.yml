@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   release:
-    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && github.event.head_commit.message == 'fix: retry release without rebuilding') }}
+    if: "${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && github.event.head_commit.message == 'fix: retry release without rebuilding') }}"
     name: Publish built JAR
     runs-on: ubuntu-latest
     steps:
