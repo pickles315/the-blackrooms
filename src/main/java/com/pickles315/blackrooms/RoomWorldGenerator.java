@@ -1,16 +1,14 @@
 package com.pickles315.blackrooms;
 
-import net.minecraft.block.Blocks;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
- * First-pass Backrooms room generator.
- *
- * Each loaded Overworld chunk receives a deterministic stone room above the
- * normal terrain. Neighboring chunks calculate their shared doorway from the
- * same world-coordinate hash, so openings line up on both sides of a border.
+ * First-pass deterministic room generator for the space above the Overworld.
+ * Neighboring chunks derive matching door openings from their shared border.
  */
 public final class RoomWorldGenerator {
     public static final int ROOM_FLOOR_Y = 320;
@@ -21,40 +19,34 @@ public final class RoomWorldGenerator {
     private RoomWorldGenerator() {
     }
 
-    public static void generate(ServerWorld world, WorldChunk chunk) {
-        if (world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) {
+    public static void generate(ServerLevel level, LevelChunk chunk) {
+        if (level.dimension() != Level.OVERWORLD) {
             return;
         }
 
-        int startX = chunk.getPos().getStartX();
-        int startZ = chunk.getPos().getStartZ();
-        long seed = world.getSeed();
+        int startX = chunk.getPos().getMinBlockX();
+        int startZ = chunk.getPos().getMinBlockZ();
+        long seed = level.getSeed();
 
-        // A solid stone floor fills the room footprint.
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                set(world, startX + x, ROOM_FLOOR_Y, startZ + z, Blocks.STONE);
+                set(level, startX + x, ROOM_FLOOR_Y, startZ + z);
             }
         }
 
-        // Four-block-high perimeter walls, with matching 2x2 openings.
         for (int offset = 0; offset < 16; offset++) {
-            buildWallColumn(world, seed, startX, startZ, offset, true, false);
-            buildWallColumn(world, seed, startX, startZ, offset, true, true);
-            buildWallColumn(world, seed, startX, startZ, offset, false, false);
-            buildWallColumn(world, seed, startX, startZ, offset, false, true);
+            buildWallColumn(level, seed, startX, startZ, offset, true, false);
+            buildWallColumn(level, seed, startX, startZ, offset, true, true);
+            buildWallColumn(level, seed, startX, startZ, offset, false, false);
+            buildWallColumn(level, seed, startX, startZ, offset, false, true);
         }
     }
 
-    private static void buildWallColumn(ServerWorld world, long seed, int startX,
+    private static void buildWallColumn(ServerLevel level, long seed, int startX,
                                         int startZ, int offset, boolean northSouth,
                                         boolean farSide) {
-        int x = northSouth
-                ? startX + offset
-                : startX + (farSide ? 15 : 0);
-        int z = northSouth
-                ? startZ + (farSide ? 15 : 0)
-                : startZ + offset;
+        int x = northSouth ? startX + offset : startX + (farSide ? 15 : 0);
+        int z = northSouth ? startZ + (farSide ? 15 : 0) : startZ + offset;
 
         boolean doorway = isDoorway(seed, startX, startZ, northSouth, farSide)
                 && offset >= 7 && offset < 7 + DOOR_WIDTH;
@@ -63,14 +55,10 @@ public final class RoomWorldGenerator {
             if (doorway && height <= DOOR_HEIGHT) {
                 continue;
             }
-            set(world, x, ROOM_FLOOR_Y + height, z, Blocks.STONE);
+            set(level, x, ROOM_FLOOR_Y + height, z);
         }
     }
 
-    /**
-     * The hash uses the shared border's world coordinate, not the individual
-     * chunk, ensuring both adjacent chunks agree about whether a door exists.
-     */
     private static boolean isDoorway(long seed, int startX, int startZ,
                                      boolean northSouth, boolean farSide) {
         long borderX = northSouth ? startX : startX + (farSide ? 16 : 0);
@@ -87,8 +75,7 @@ public final class RoomWorldGenerator {
         return value ^ (value >>> 31);
     }
 
-    private static void set(ServerWorld world, int x, int y, int z,
-                            net.minecraft.block.Block block) {
-        world.setBlockState(new BlockPos(x, y, z), block.getDefaultState(), 3);
+    private static void set(ServerLevel level, int x, int y, int z) {
+        level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 3);
     }
 }
