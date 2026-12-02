@@ -6,6 +6,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * First-pass deterministic room generator for the space above the Overworld.
  * Neighboring chunks derive matching door openings from their shared border.
@@ -19,9 +22,11 @@ public final class RoomWorldGenerator {
     private RoomWorldGenerator() {
     }
 
-    public static void generate(ServerLevel level, LevelChunk chunk) {
+    /** Builds a lightweight placement plan; actual block changes are spread across ticks. */
+    public static List<BlockPos> createPlan(ServerLevel level, LevelChunk chunk) {
+        List<BlockPos> positions = new ArrayList<>();
         if (level.dimension() != Level.OVERWORLD) {
-            return;
+            return positions;
         }
 
         int startX = chunk.getPos().getMinBlockX();
@@ -30,21 +35,22 @@ public final class RoomWorldGenerator {
 
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                set(level, startX + x, ROOM_FLOOR_Y, startZ + z);
+                positions.add(new BlockPos(startX + x, ROOM_FLOOR_Y, startZ + z));
             }
         }
 
         for (int offset = 0; offset < 16; offset++) {
-            buildWallColumn(level, seed, startX, startZ, offset, true, false);
-            buildWallColumn(level, seed, startX, startZ, offset, true, true);
-            buildWallColumn(level, seed, startX, startZ, offset, false, false);
-            buildWallColumn(level, seed, startX, startZ, offset, false, true);
+            addWallColumn(positions, seed, startX, startZ, offset, true, false);
+            addWallColumn(positions, seed, startX, startZ, offset, true, true);
+            addWallColumn(positions, seed, startX, startZ, offset, false, false);
+            addWallColumn(positions, seed, startX, startZ, offset, false, true);
         }
+        return positions;
     }
 
-    private static void buildWallColumn(ServerLevel level, long seed, int startX,
-                                        int startZ, int offset, boolean northSouth,
-                                        boolean farSide) {
+    private static void addWallColumn(List<BlockPos> positions, long seed, int startX,
+                                      int startZ, int offset, boolean northSouth,
+                                      boolean farSide) {
         int x = northSouth ? startX + offset : startX + (farSide ? 15 : 0);
         int z = northSouth ? startZ + (farSide ? 15 : 0) : startZ + offset;
 
@@ -55,8 +61,13 @@ public final class RoomWorldGenerator {
             if (doorway && height <= DOOR_HEIGHT) {
                 continue;
             }
-            set(level, x, ROOM_FLOOR_Y + height, z);
+            positions.add(new BlockPos(x, ROOM_FLOOR_Y + height, z));
         }
+    }
+
+    public static void placeBlock(ServerLevel level, BlockPos pos) {
+        // Flag 2 updates clients without triggering unnecessary neighbor physics.
+        level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
     }
 
     private static boolean isDoorway(long seed, int startX, int startZ,
@@ -73,9 +84,5 @@ public final class RoomWorldGenerator {
         value = (value ^ (value >>> 30)) * 0xBF58476D1CE4E5B9L;
         value = (value ^ (value >>> 27)) * 0x94D049BB133111EBL;
         return value ^ (value >>> 31);
-    }
-
-    private static void set(ServerLevel level, int x, int y, int z) {
-        level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 3);
     }
 }
