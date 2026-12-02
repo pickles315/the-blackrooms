@@ -2,14 +2,14 @@
 
 A Fabric mod for Minecraft 26.2.
 
-The Blackrooms is an unsettling, seemingly endless environment built from connected rooms. Its generation will be driven by room blueprints so neighboring rooms can influence wall placement, doorways, corridors, and larger structures.
+The Blackrooms is an unsettling, seemingly endless environment built from connected rooms. It occupies real vertical space **above the Overworld** in the same dimension and coordinate system. Players do not travel to a separate dimension.
 
 ## Development roadmap
 
 1. **Project foundation** — Fabric setup, reproducible builds, and automated GitHub releases.
-2. **Backrooms dimension** — A registered custom dimension with a black sky, fixed End-style clock, and temporary flat stone test floor.
+2. **Overworld vertical expansion** — Extend the Overworld build range so the Backrooms can exist above normal terrain, in the same world.
 3. **Blueprint room generation** — Generate and save room plans, then construct rooms as chunks are explored.
-4. **Overworld transition illusion** — Rare floor-clipping events, the `/noclip` test command, and conditional concealment rendering.
+4. **Floor-clipping transition** — Rare temporary floor glitches, the /noclip test command, and conditional concealment rendering.
 5. **Tinhead** — Deferred until the environment and generation systems are established. The entity model will be supplied separately and integrated later.
 
 ## Generation regions
@@ -19,19 +19,17 @@ The Blackrooms is an unsettling, seemingly endless environment built from connec
 - **The Halls** — The original balanced room layout.
 - **Maze** — Dense walls, doorways, and connected corridors.
 
-## Phase 2: entering the dimension
+## Phase 2: Overworld vertical expansion
 
-After creating or reloading a world with the mod installed, use:
+The mod overrides the Overworld dimension type to extend its build-height range from the vanilla range to Y=-64 through Y=959. Normal Overworld terrain generation remains at its usual height; the additional vertical space is available for Backrooms structures.
 
-    /execute in blackrooms:backrooms run tp @s 0 322 0
+This is **not a separate dimension**. The Backrooms and the Overworld share coordinates, world time, and the same dimension. The Backrooms' room floor plan will be generated in the upper vertical region during Phase 3. The dark Backrooms-specific atmosphere and floor-clipping visuals are part of later rendering/gameplay work.
 
-The temporary stone layer is at Y=320. The dimension's build-height range starts at Y=320, above the Overworld's normal build range. This is a separate Minecraft dimension, not literally the same physical space as the Overworld; Phase 4 will create the visual floor-clipping illusion between them.
+For a quick height test, enter the Overworld and teleport above its normal terrain:
 
-To return, use:
+    /execute in minecraft:overworld run tp @s 0 400 0
 
-    /execute in minecraft:overworld run tp @s 0 100 0
-
-The current flat floor is only a safe Phase 2 test surface. Phase 3 will replace it with the blueprint-driven room generator.
+There is not a test floor at that height yet; Phase 3 adds the blueprint-driven rooms and floors.
 
 ## Development
 
