@@ -53,7 +53,7 @@ public final class RoomWorldGenerator {
     public static List<BlockPos> createPlan(ServerLevel level, LevelChunk chunk) {
         Set<BlockPos> positions = new LinkedHashSet<>();
         if (level.dimension() != Level.OVERWORLD) {
-            return positions;
+            return List.of();
         }
 
         int chunkX = chunk.getPos().x();
