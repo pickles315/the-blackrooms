@@ -10,10 +10,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.chunk.LevelChunk;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,9 +34,10 @@ public final class Blackrooms implements ModInitializer {
                     .setId(BACKROOMS_BLOCK_KEY)
     );
 
-    // Higher throughput makes floors, walls, and the new roof finish sooner,
-    // while still spreading placement over multiple server ticks.
-    private static final int BLOCKS_PER_TICK = 512;
+    // Process a larger batch, but cap the work by elapsed time to avoid long
+    // server-tick stalls when several chunks enter the generation queue.
+    private static final int MAX_BLOCKS_PER_TICK = 4096;
+    private static final long GENERATION_BUDGET_NANOS = 4_000_000L;
     private static final Map<ServerLevel, Queue<GenerationTask>> PENDING =
             new IdentityHashMap<>();
 
@@ -49,7 +48,6 @@ public final class Blackrooms implements ModInitializer {
                 BACKROOMS_BLOCK_ID, BACKROOMS_BLOCK);
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
-            // Never place a full room directly inside the chunk-load callback.
             if (generated) {
                 List<BlockPos> plan = RoomWorldGenerator.createPlan(level, chunk);
                 if (!plan.isEmpty()) {
@@ -65,13 +63,18 @@ public final class Blackrooms implements ModInitializer {
                 return;
             }
 
-            int remaining = BLOCKS_PER_TICK;
-            while (remaining > 0 && !queue.isEmpty()) {
+            long deadline = System.nanoTime() + GENERATION_BUDGET_NANOS;
+            int placed = 0;
+            while (placed < MAX_BLOCKS_PER_TICK
+                    && System.nanoTime() < deadline
+                    && !queue.isEmpty()) {
                 GenerationTask task = queue.peek();
 
-                while (remaining > 0 && task.positions.hasNext()) {
+                while (placed < MAX_BLOCKS_PER_TICK
+                        && System.nanoTime() < deadline
+                        && task.positions.hasNext()) {
                     RoomWorldGenerator.placeBlock(task.level, task.positions.next());
-                    remaining--;
+                    placed++;
                 }
 
                 if (!task.positions.hasNext()) {
