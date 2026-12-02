@@ -42,7 +42,7 @@ public final class Blackrooms implements ModInitializer {
     private static final int MAX_BLOCKS_PER_TICK = 4096;
     private static final long GENERATION_BUDGET_NANOS = 4_000_000L;
     private static final ExecutorService PLANNER = Executors.newFixedThreadPool(
-            Math.max(1, Runtime.getRuntime().availableProcessors() / 2), runnable -> {
+            Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), runnable -> {
                 Thread thread = new Thread(runnable, "blackrooms-planner");
                 thread.setDaemon(true);
                 return thread;
