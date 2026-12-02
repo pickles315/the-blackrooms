@@ -19,4 +19,4 @@ public final class Blackrooms implements ModInitializer {
         LOGGER.info("The Blackrooms is initializing...");
     }
 }
-// Build trigger: keep this source path in CI validation.
+// Build trigger: validate source changes with CI.
