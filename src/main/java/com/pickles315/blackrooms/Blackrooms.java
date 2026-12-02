@@ -15,11 +15,11 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
-import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,14 +37,15 @@ public final class Blackrooms implements ModInitializer {
     );
 
     private static final int MAX_BLOCKS_PER_TICK = 8192;
-    private static final long GENERATION_BUDGET_NANOS = 6_000_000L;
+    private static final long GENERATION_BUDGET_NANOS = 8_000_000L;
+    private static final int MAX_BLOCKS_PER_TASK_PER_TICK = 256;
     private static final ExecutorService PLANNER = Executors.newFixedThreadPool(
             Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), runnable -> {
                 Thread thread = new Thread(runnable, "blackrooms-planner");
                 thread.setDaemon(true);
                 return thread;
             });
-    private static final Map<ServerLevel, Queue<GenerationTask>> PENDING =
+    private static final Map<ServerLevel, List<GenerationTask>> PENDING =
             new IdentityHashMap<>();
 
     @Override
@@ -71,33 +72,58 @@ public final class Blackrooms implements ModInitializer {
             CompletableFuture.supplyAsync(() -> RoomWorldGenerator.createPlan(seed, chunkX, chunkZ), PLANNER)
                     .thenAccept(plan -> level.getServer().execute(() -> {
                         if (!plan.isEmpty()) {
-                            PENDING.computeIfAbsent(level, ignored -> new ArrayDeque<>())
-                                    .add(new GenerationTask(level, plan.iterator()));
+                            PENDING.computeIfAbsent(level, ignored -> new ArrayList<>())
+                                    .add(new GenerationTask(level, chunkX, chunkZ, plan.iterator()));
                         }
                     }));
         });
 
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
-            Queue<GenerationTask> queue = PENDING.get(level);
-            if (queue == null) return;
+            List<GenerationTask> queue = PENDING.get(level);
+            if (queue == null || queue.isEmpty()) return;
 
             long deadline = System.nanoTime() + GENERATION_BUDGET_NANOS;
             int placed = 0;
-            while (placed < MAX_BLOCKS_PER_TICK
-                    && System.nanoTime() < deadline
-                    && !queue.isEmpty()) {
-                GenerationTask task = queue.peek();
+            while (placed < MAX_BLOCKS_PER_TICK && System.nanoTime() < deadline && !queue.isEmpty()) {
+                // Always spend work on the chunk nearest to a player first.
+                // FIFO generation let distant chunks consume the entire queue,
+                // leaving the player standing at the unfinished world edge.
+                GenerationTask task = nearestTask(level, queue);
+                int taskPlaced = 0;
                 while (placed < MAX_BLOCKS_PER_TICK
+                        && taskPlaced < MAX_BLOCKS_PER_TASK_PER_TICK
                         && System.nanoTime() < deadline
                         && task.positions.hasNext()) {
                     RoomWorldGenerator.placeBlock(task.level, task.positions.next());
                     placed++;
+                    taskPlaced++;
                 }
-                if (!task.positions.hasNext()) queue.remove();
+                if (!task.positions.hasNext()) queue.remove(task);
             }
             if (queue.isEmpty()) PENDING.remove(level);
         });
     }
 
-    private record GenerationTask(ServerLevel level, Iterator<BlockPos> positions) {}
+    private static GenerationTask nearestTask(ServerLevel level, List<GenerationTask> tasks) {
+        GenerationTask nearest = tasks.get(0);
+        double bestDistance = Double.POSITIVE_INFINITY;
+        for (GenerationTask task : tasks) {
+            double centerX = task.chunkX * 16.0 + 8.0;
+            double centerZ = task.chunkZ * 16.0 + 8.0;
+            double distance = Double.POSITIVE_INFINITY;
+            for (var player : level.players()) {
+                double dx = player.getX() - centerX;
+                double dz = player.getZ() - centerZ;
+                distance = Math.min(distance, dx * dx + dz * dz);
+            }
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                nearest = task;
+            }
+        }
+        return nearest;
+    }
+
+    private record GenerationTask(ServerLevel level, int chunkX, int chunkZ,
+                                  Iterator<BlockPos> positions) {}
 }
