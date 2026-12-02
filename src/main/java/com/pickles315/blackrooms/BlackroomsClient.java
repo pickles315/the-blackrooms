@@ -20,12 +20,7 @@ public final class BlackroomsClient implements ClientModInitializer {
             lastHidden = hide;
             BackroomsClientState.hideBackroomsBlocks = hide;
             if (client.levelRenderer != null) {
-                int x = client.player.blockPosition().getX();
-                int z = client.player.blockPosition().getZ();
-                int radius = 128;
-                client.levelRenderer.setBlocksDirty(
-                        x - radius, RoomWorldGenerator.ROOM_FLOOR_Y, z - radius,
-                        x + radius, RoomWorldGenerator.ROOM_ROOF_Y, z + radius);
+                client.levelRenderer.scheduleTerrainUpdate();
             }
         }
     }
