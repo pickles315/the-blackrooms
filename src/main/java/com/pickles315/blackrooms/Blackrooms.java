@@ -21,6 +21,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class Blackrooms implements ModInitializer {
     public static final String MOD_ID = "blackrooms";
@@ -38,6 +41,12 @@ public final class Blackrooms implements ModInitializer {
     // server-tick stalls when several chunks enter the generation queue.
     private static final int MAX_BLOCKS_PER_TICK = 4096;
     private static final long GENERATION_BUDGET_NANOS = 4_000_000L;
+    private static final ExecutorService PLANNER = Executors.newFixedThreadPool(
+            Math.max(1, Runtime.getRuntime().availableProcessors() / 2), runnable -> {
+                Thread thread = new Thread(runnable, "blackrooms-planner");
+                thread.setDaemon(true);
+                return thread;
+            });
     private static final Map<ServerLevel, Queue<GenerationTask>> PENDING =
             new IdentityHashMap<>();
 
@@ -48,13 +57,17 @@ public final class Blackrooms implements ModInitializer {
                 BACKROOMS_BLOCK_ID, BACKROOMS_BLOCK);
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
-            if (generated) {
-                List<BlockPos> plan = RoomWorldGenerator.createPlan(level, chunk);
-                if (!plan.isEmpty()) {
-                    PENDING.computeIfAbsent(level, ignored -> new ArrayDeque<>())
-                            .add(new GenerationTask(level, plan.iterator()));
-                }
-            }
+            if (!generated || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+            int chunkX = chunk.getPos().x();
+            int chunkZ = chunk.getPos().z();
+            long seed = level.getSeed();
+            CompletableFuture.supplyAsync(() -> RoomWorldGenerator.createPlan(seed, chunkX, chunkZ), PLANNER)
+                    .thenAccept(plan -> level.getServer().execute(() -> {
+                        if (!plan.isEmpty()) {
+                            PENDING.computeIfAbsent(level, ignored -> new ArrayDeque<>())
+                                    .add(new GenerationTask(level, plan.iterator()));
+                        }
+                    }));
         });
 
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
