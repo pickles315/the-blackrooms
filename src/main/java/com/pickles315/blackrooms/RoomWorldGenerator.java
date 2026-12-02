@@ -1,6 +1,7 @@
 package com.pickles315.blackrooms;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 
 import java.util.ArrayList;
 import java.util.BitSet;
