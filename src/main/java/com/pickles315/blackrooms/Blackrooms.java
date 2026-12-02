@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
@@ -27,7 +27,6 @@ public final class Blackrooms implements ModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final Block BACKROOMS_BLOCK = new BackroomsBlock(
             BlockBehaviour.Properties.ofFullCopy(Blocks.STONE)
-                    .lightBlock(0)
                     .noOcclusion()
     );
 
@@ -41,7 +40,7 @@ public final class Blackrooms implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("The Blackrooms is initializing...");
         net.minecraft.core.Registry.register(BuiltInRegistries.BLOCK,
-                ResourceLocation.fromNamespaceAndPath(MOD_ID, "backrooms_block"), BACKROOMS_BLOCK);
+                Identifier.fromNamespaceAndPath(MOD_ID, "backrooms_block"), BACKROOMS_BLOCK);
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
             // Never place a full room directly inside the chunk-load callback.
