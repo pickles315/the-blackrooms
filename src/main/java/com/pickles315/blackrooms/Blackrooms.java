@@ -73,7 +73,7 @@ public final class Blackrooms implements ModInitializer {
                     RoomWorldGenerator.ROOM_FLOOR_Y, chunkZ * 16 + 8);
             if (chunk.getBlockState(marker).is(BACKROOMS_BLOCK)) return;
 
-            long chunkKey = net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ);
+            long chunkKey = net.minecraft.world.level.ChunkPos.pack(chunkX, chunkZ);
             Set<Long> scheduled = SCHEDULED_CHUNKS.computeIfAbsent(level, ignored -> new HashSet<>());
             if (!scheduled.add(chunkKey)) return;
 
@@ -114,7 +114,7 @@ public final class Blackrooms implements ModInitializer {
                 if (!task.positions.hasNext()) {
                     queue.remove(task);
                     Set<Long> active = SCHEDULED_CHUNKS.get(level);
-                    if (active != null) active.remove(net.minecraft.world.level.ChunkPos.asLong(task.chunkX, task.chunkZ));
+                    if (active != null) active.remove(net.minecraft.world.level.ChunkPos.pack(task.chunkX, task.chunkZ));
                 }
             }
             if (queue.isEmpty()) PENDING.remove(level);
