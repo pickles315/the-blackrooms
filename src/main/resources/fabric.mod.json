@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "blackrooms",
+  "version": "${version}",
+  "name": "The Blackrooms",
+  "description": "An unsettling, procedurally generated world of connected rooms, corridors, and strange spaces.",
+  "authors": [
+    "pickles315"
+  ],
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.pickles315.blackrooms.Blackrooms"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
