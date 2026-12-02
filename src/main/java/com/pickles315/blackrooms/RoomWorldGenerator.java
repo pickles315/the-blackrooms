@@ -1,9 +1,9 @@
 package com.pickles315.blackrooms;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.SplittableRandom;
 
@@ -71,9 +71,9 @@ public final class RoomWorldGenerator {
         // Each shared border is calculated from its world coordinates, so both
         // neighboring rooms agree on the same wall segments and door openings.
         addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 0);
-        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 1);
-        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 2);
-        addBoundary(positions, seed, chunkX, chunkZ, biome, cluster, 3);
+        addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 1);
+        addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 2);
+        addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 3);
 
         // Interior partitions are more common in Cubicles and especially Maze.
         SplittableRandom random = new SplittableRandom(mix(seed
