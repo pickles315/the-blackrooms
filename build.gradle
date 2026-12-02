@@ -19,10 +19,14 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
+// Resolve the version during configuration, rather than reaching back into
+// the Gradle Project from the resource-processing task's execution closure.
+def modVersion = providers.gradleProperty("mod_version").get()
+
 processResources {
-    inputs.property "version", project.version
+    inputs.property "version", modVersion
     filesMatching("fabric.mod.json") {
-        expand "version": project.version
+        expand "version": modVersion
     }
 }
 
