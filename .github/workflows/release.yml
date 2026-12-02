@@ -38,7 +38,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.8.2'
+          gradle-version: '9.7.1'
 
       - name: Increment version
         id: version
@@ -61,13 +61,23 @@ jobs:
               minor += 1
           version = f'{major}.{minor}'
           lines[version_line] = f'mod_version={version}'
-          props.write_text('\n'.join(lines) + '\n')
+          props.write_text('\\n'.join(lines) + '\\n')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write(f'version={version}\n')
+              output.write(f'version={version}\\n')
           PY
 
-      - name: Build release JAR
-        run: gradle build
+      - name: Build release JAR (retry transient repository errors)
+        run: |
+          for attempt in 1 2 3; do
+            if gradle build; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build attempt $attempt failed; retrying after a short delay..."
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
 
       - name: Commit version and create tag
         env:
@@ -85,6 +95,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v${VERSION}" "build/libs/the-blackrooms-${VERSION}.jar" \
-            --title "The Blackrooms ${VERSION}" \
+          gh release create "v${VERSION}" "build/libs/the-blackrooms-${VERSION}.jar" \\
+            --title "The Blackrooms ${VERSION}" \\
             --generate-notes
