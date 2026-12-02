@@ -200,12 +200,9 @@ public final class RoomWorldGenerator {
     }
 
     public static void placeBlock(ServerLevel level, BlockPos pos) {
-        // Glass is used for the ceiling so it does not create the heavy opaque
-        // shadow that a solid stone roof would cast over the Overworld.
-        var state = pos.getY() == ROOM_ROOF_Y
-                ? Blocks.GLASS.defaultBlockState()
-                : Blocks.STONE.defaultBlockState();
-        level.setBlock(pos, state, 2);
+        // The Backrooms roof is stone. Its special visibility and shadow
+        // behavior will be handled by the client rendering system later.
+        level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
     }
 
     private static long mix(long value) {
