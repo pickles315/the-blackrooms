@@ -36,7 +36,7 @@ public final class Blackrooms implements ModInitializer {
             }
         });
 
-        ServerTickEvents.END_WORLD_TICK.register(level -> {
+        ServerTickEvents.END_LEVEL_TICK.register(level -> {
             int remaining = BLOCKS_PER_TICK;
             while (remaining > 0 && !PENDING.isEmpty()) {
                 GenerationTask task = PENDING.peek();
