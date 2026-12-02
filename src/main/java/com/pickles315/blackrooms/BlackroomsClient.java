@@ -27,8 +27,8 @@ public final class BlackroomsClient implements ClientModInitializer {
         // WorldRenderer. Explicitly dirty the section containing the floor,
         // roof and room walls so their meshes are rebuilt without block edits.
         if (client.levelExtractor != null && client.player != null) {
-            int centerX = client.player.chunkPosition().x;
-            int centerZ = client.player.chunkPosition().z;
+            int centerX = client.player.chunkPosition().x();
+            int centerZ = client.player.chunkPosition().z();
             client.levelExtractor.setSectionRangeDirty(
                     centerX - MAX_RENDER_DISTANCE_CHUNKS, BACKROOMS_SECTION_Y, centerZ - MAX_RENDER_DISTANCE_CHUNKS,
                     centerX + MAX_RENDER_DISTANCE_CHUNKS, BACKROOMS_SECTION_Y, centerZ + MAX_RENDER_DISTANCE_CHUNKS);
