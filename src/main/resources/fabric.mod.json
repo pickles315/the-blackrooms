@@ -11,6 +11,9 @@
   "entrypoints": {
     "main": [
       "com.pickles315.blackrooms.Blackrooms"
+    ],
+    "client": [
+      "com.pickles315.blackrooms.BlackroomsClient"
     ]
   },
   "depends": {
