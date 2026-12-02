@@ -4,6 +4,12 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.slf4j.Logger;
@@ -19,6 +25,11 @@ import java.util.Queue;
 public final class Blackrooms implements ModInitializer {
     public static final String MOD_ID = "blackrooms";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    public static final Block BACKROOMS_BLOCK = new BackroomsBlock(
+            BlockBehaviour.Properties.ofFullCopy(Blocks.STONE)
+                    .lightBlock(0)
+                    .noOcclusion()
+    );
 
     // Higher throughput makes floors, walls, and the new roof finish sooner,
     // while still spreading placement over multiple server ticks.
@@ -29,6 +40,8 @@ public final class Blackrooms implements ModInitializer {
     @Override
     public void onInitialize() {
         LOGGER.info("The Blackrooms is initializing...");
+        net.minecraft.core.Registry.register(BuiltInRegistries.BLOCK,
+                ResourceLocation.fromNamespaceAndPath(MOD_ID, "backrooms_block"), BACKROOMS_BLOCK);
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
             // Never place a full room directly inside the chunk-load callback.
