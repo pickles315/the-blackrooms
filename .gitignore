@@ -1,0 +1,21 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Minecraft development
+run/
+
+# Java crash/debug files
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
