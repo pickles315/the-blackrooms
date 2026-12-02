@@ -20,3 +20,5 @@ public final class Blackrooms implements ModInitializer {
     }
 }
 // Build trigger: validate source changes with CI.
+
+// Trigger a fresh CI build after the release workflow YAML correction.
