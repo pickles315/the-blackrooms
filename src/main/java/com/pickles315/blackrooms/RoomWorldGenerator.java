@@ -71,10 +71,10 @@ public final class RoomWorldGenerator {
 
         // Each shared border is calculated from its world coordinates, so both
         // neighboring rooms agree on the same wall segments and door openings.
+        // Generate each shared boundary exactly once (north and west only).
+        // Generating all four sides in every chunk created doubled, two-block walls.
         addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 0);
-        addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 1);
         addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 2);
-        addBoundary(positions, startX, startZ, seed, chunkX, chunkZ, biome, cluster, 3);
 
         // Interior partitions are more common in Cubicles and especially Maze.
         SplittableRandom random = new SplittableRandom(mix(seed
@@ -94,8 +94,11 @@ public final class RoomWorldGenerator {
             int fixed = 3 + random.nextInt(10);
             int from = 1 + random.nextInt(5);
             int length = 5 + random.nextInt(10);
-            boolean doorway = random.nextDouble() < biome.doorwayChance;
-            int doorStart = from + random.nextInt(Math.max(1, length - DOOR_WIDTH + 1));
+            boolean doorway = length >= DOOR_WIDTH + 2
+                    && random.nextDouble() < biome.doorwayChance;
+            // Keep a full wall block at both ends of every doorway.
+            int doorStart = from + 1
+                    + random.nextInt(Math.max(1, length - DOOR_WIDTH - 1));
 
             for (int offset = from; offset < Math.min(15, from + length); offset++) {
                 for (int height = 1; height <= WALL_HEIGHT; height++) {
@@ -153,9 +156,11 @@ public final class RoomWorldGenerator {
 
             int start = random.nextInt(0, 12);
             int length = 3 + random.nextInt(14 - start);
-            boolean doorway = random.nextDouble()
+            boolean doorway = length >= DOOR_WIDTH + 2 && random.nextDouble()
                     < Math.max(biome.doorwayChance, neighborBiome.doorwayChance);
-            int doorStart = start + random.nextInt(Math.max(1, length - DOOR_WIDTH + 1));
+            // Door openings must not touch either end of a wall segment.
+            int doorStart = start + 1
+                    + random.nextInt(Math.max(1, length - DOOR_WIDTH - 1));
 
             for (int offset = start; offset < Math.min(16, start + length); offset++) {
                 for (int height = 1; height <= WALL_HEIGHT; height++) {
