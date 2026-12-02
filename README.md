@@ -47,3 +47,4 @@ The compiled mod JAR is written to `build/libs/`.
 ## Releases
 
 Releases are published automatically after a successful build on `main`. The release workflow increments the minor version, builds the versioned JAR, creates a Git tag, and attaches the JAR to a GitHub Release. Failed builds do not publish releases.
+\n\nRelease pipeline: main builds compile the mod once, then the automatic release workflow publishes the same JAR artifact. Pull requests only run validation builds.\n
