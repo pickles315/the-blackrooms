@@ -1,16 +1,10 @@
-name: Release
+name: Automatic Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      bump:
-        description: Version increment
-        required: true
-        default: minor
-        type: choice
-        options:
-          - minor
-          - major
+  workflow_run:
+    workflows: ["Build"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: write
@@ -21,12 +15,19 @@ concurrency:
 
 jobs:
   release:
+    # Publish only after a successful normal build. Ignore the version-bump commit
+    # made by this workflow so it cannot trigger an endless release loop.
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          !startsWith(github.event.workflow_run.head_commit.message, 'chore: release v') }}
     name: Version, build, and publish
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out latest main
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Set up Java 25
@@ -42,11 +43,8 @@ jobs:
 
       - name: Increment version
         id: version
-        env:
-          BUMP: ${{ inputs.bump }}
         run: |
           python3 - <<'PY'
-          import os
           from pathlib import Path
 
           props = Path('gradle.properties')
@@ -54,16 +52,12 @@ jobs:
           version_line = next(i for i, line in enumerate(lines) if line.startswith('mod_version='))
           current = lines[version_line].split('=', 1)[1].strip()
           major, minor = map(int, current.split('.'))
-          if os.environ['BUMP'] == 'major':
-              major += 1
-              minor = 0
-          else:
-              minor += 1
+          minor += 1
           version = f'{major}.{minor}'
           lines[version_line] = f'mod_version={version}'
-          props.write_text('\\n'.join(lines) + '\\n')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write(f'version={version}\\n')
+          props.write_text('\n'.join(lines) + '\n')
+          with open(__import__('os').environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'version={version}\n')
           PY
 
       - name: Build release JAR (retry transient repository errors)
@@ -95,6 +89,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v${VERSION}" "build/libs/the-blackrooms-${VERSION}.jar" \\
-            --title "The Blackrooms ${VERSION}" \\
+          gh release create "v${VERSION}" "build/libs/the-blackrooms-${VERSION}.jar" \
+            --title "The Blackrooms ${VERSION}" \
             --generate-notes
