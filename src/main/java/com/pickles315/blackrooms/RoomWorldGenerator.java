@@ -19,14 +19,14 @@ public final class RoomWorldGenerator {
     private static final int WALL_HEIGHT = 4;
     private static final int DOOR_WIDTH = 2;
     private static final int DOOR_HEIGHT = 2;
-    private static final int REGION_CELL_SIZE = 16;
+    private static final int REGION_CELL_SIZE = 12;
     private static final int CLUSTER_SIZE = 4;
 
     private enum RoomBiome {
-        CUBICLES(0.78, 0.72, 0.58, 0.35),
-        GRAVEYARD(0.16, 0.12, 0.10, 0.08),
-        THE_HALLS(0.43, 0.38, 0.28, 0.22),
-        MAZE(0.88, 0.90, 0.82, 0.76),
+        CUBICLES(0.94, 0.90, 0.82, 0.12),
+        GRAVEYARD(0.30, 0.24, 0.18, 0.05),
+        THE_HALLS(0.82, 0.76, 0.68, 0.10),
+        MAZE(0.99, 0.96, 0.92, 0.08),
         PILLARS(0.0, 0.0, 0.0, 0.0);
 
         final double wallChance;
@@ -103,9 +103,9 @@ public final class RoomWorldGenerator {
                 ^ (long) chunkX * 341873128712L
                 ^ (long) chunkZ * 132897987541L ^ 0x6A09E667F3BCC909L));
 
-        int interiorAttempts = biome == RoomBiome.MAZE ? 5
-                : biome == RoomBiome.CUBICLES ? 3
-                : biome == RoomBiome.THE_HALLS ? 2 : 1;
+        int interiorAttempts = biome == RoomBiome.MAZE ? 10
+                : biome == RoomBiome.CUBICLES ? 8
+                : biome == RoomBiome.THE_HALLS ? 6 : 2;
 
         for (int i = 0; i < interiorAttempts; i++) {
             if (random.nextDouble() >= biome.extraWallChance * cluster) {
@@ -113,9 +113,9 @@ public final class RoomWorldGenerator {
             }
 
             boolean alongX = random.nextBoolean();
-            int fixed = 3 + random.nextInt(10);
-            int from = 1 + random.nextInt(5);
-            int length = 5 + random.nextInt(10);
+            int fixed = 2 + random.nextInt(12);
+            int from = random.nextInt(3);
+            int length = 11 + random.nextInt(6);
             boolean doorway = length >= DOOR_WIDTH + 2
                     && random.nextDouble() < biome.doorwayChance;
             // Keep a full wall block at both ends of every doorway.
@@ -181,13 +181,13 @@ public final class RoomWorldGenerator {
         // rooms less uniform without forcing all four sides to be enclosed.
         int segments = 1;
         if (random.nextDouble() < chance * extension) segments++;
-        if (random.nextDouble() < chance * 0.28) segments++;
+        if (random.nextDouble() < chance * 0.55) segments++;
         for (int segment = 0; segment < segments; segment++) {
             if (segment == 0 && random.nextDouble() >= chance) continue;
             if (segment > 0 && random.nextDouble() >= chance * 0.65) continue;
 
-            int start = random.nextInt(0, 12);
-            int length = 3 + random.nextInt(14 - start);
+            int start = random.nextInt(0, 5);
+            int length = 9 + random.nextInt(8 - start);
             boolean doorway = length >= DOOR_WIDTH + 2 && random.nextDouble()
                     < Math.max(biome.doorwayChance, neighborBiome.doorwayChance);
             // Door openings must not touch either end of a wall segment.
@@ -244,14 +244,14 @@ public final class RoomWorldGenerator {
                 long site = mix(seed ^ (long) rx * 0x632BE59BD9B4E019L
                         ^ (long) rz * 0x9E3779B97F4A7C15L
                         ^ 0xD1B54A32D192ED03L);
-                double offsetX = 2.0 + unit(site) * (REGION_CELL_SIZE - 4.0);
-                double offsetZ = 2.0 + unit(mix(site ^ 0xA4093822299F31D0L))
-                        * (REGION_CELL_SIZE - 4.0);
+                double offsetX = 1.0 + unit(site) * (REGION_CELL_SIZE - 2.0);
+                double offsetZ = 1.0 + unit(mix(site ^ 0xA4093822299F31D0L))
+                        * (REGION_CELL_SIZE - 2.0);
                 double centerX = rx * (double) REGION_CELL_SIZE + offsetX;
                 double centerZ = rz * (double) REGION_CELL_SIZE + offsetZ;
 
                 // Region scale ranges from compact pockets to broad territories.
-                double size = 0.72 + unit(mix(site ^ 0x082EFA98EC4E6C89L)) * 1.18;
+                double size = 0.68 + unit(mix(site ^ 0x082EFA98EC4E6C89L)) * 0.62;
                 double dx = warpedX - centerX;
                 double dz = warpedZ - centerZ;
                 double score = (dx * dx + dz * dz) / (size * size);
@@ -267,10 +267,10 @@ public final class RoomWorldGenerator {
     /** Weighted biome selection keeps the rarer layouts special. */
     private static RoomBiome biomeFromSeed(long value) {
         int roll = (int) Math.floor(unit(mix(value ^ 0x452821E638D01377L)) * 100.0);
-        if (roll < 27) return RoomBiome.CUBICLES;
-        if (roll < 39) return RoomBiome.GRAVEYARD;
-        if (roll < 64) return RoomBiome.THE_HALLS;
-        if (roll < 88) return RoomBiome.MAZE;
+        if (roll < 24) return RoomBiome.CUBICLES;
+        if (roll < 42) return RoomBiome.GRAVEYARD;
+        if (roll < 62) return RoomBiome.THE_HALLS;
+        if (roll < 84) return RoomBiome.MAZE;
         return RoomBiome.PILLARS;
     }
 
@@ -310,9 +310,9 @@ public final class RoomWorldGenerator {
         long value = mix(seed ^ (long) cellX * 0x94D049BB133111EBL
                 ^ (long) cellZ * 0xBF58476D1CE4E5B9L ^ 0xA24BAED4963EE407L);
         double roll = (value >>> 11) * 0x1.0p-53;
-        if (roll < 0.22) return 0.12; // broad empty pockets
-        if (roll < 0.48) return 0.48; // thin veins / scattered rooms
-        return 0.95;                  // dense clustered regions
+        if (roll < 0.05) return 0.42; // occasional quieter pockets
+        if (roll < 0.20) return 0.72; // medium-density transition areas
+        return 1.0;                  // mostly dense, connected regions
     }
 
     public static void placeBlock(ServerLevel level, BlockPos pos) {
