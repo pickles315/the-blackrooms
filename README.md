@@ -46,4 +46,4 @@ The compiled mod JAR is written to `build/libs/`.
 
 ## Releases
 
-Use the **Release** workflow in the GitHub Actions tab to create a release. The workflow increments the version, builds the mod, tags the commit, and attaches the JAR to a GitHub Release.
+Releases are published automatically after a successful build on `main`. The release workflow increments the minor version, builds the versioned JAR, creates a Git tag, and attaches the JAR to a GitHub Release. Failed builds do not publish releases.
