@@ -27,7 +27,8 @@ public final class BlackroomsClient implements ClientModInitializer {
         // must be rebuilt. Touching one floor block per chunk left stale meshes
         // behind, producing large invisible patches after crossing the height.
         if (client.levelRenderer != null) {
-            client.levelRenderer.invalidateCompiledGeometry();
+            client.levelRenderer.invalidateCompiledGeometry(
+                    client.level, client.options, client.gameRenderer.mainCamera(), client.getBlockColors());
         }
     }
 }
