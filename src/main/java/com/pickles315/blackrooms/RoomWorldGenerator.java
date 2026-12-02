@@ -26,7 +26,8 @@ public final class RoomWorldGenerator {
         CUBICLES(0.78, 0.72, 0.58, 0.35),
         GRAVEYARD(0.16, 0.12, 0.10, 0.08),
         THE_HALLS(0.43, 0.38, 0.28, 0.22),
-        MAZE(0.88, 0.90, 0.82, 0.76);
+        MAZE(0.88, 0.90, 0.82, 0.76),
+        PILLARS(0.0, 0.0, 0.0, 0.0);
 
         final double wallChance;
         final double extensionChance;
@@ -67,6 +68,27 @@ public final class RoomWorldGenerator {
             for (int z = 0; z < 16; z++) {
                 mark(positions, startX, startZ, startX + x, ROOM_ROOF_Y, startZ + z);
             }
+        }
+
+        // The Pillars biome is a continuous field of four-block-high columns.
+        // Columns are aligned to world coordinates, with exactly two empty
+        // blocks between neighboring columns in both horizontal directions.
+        // This keeps the pattern seamless across chunk boundaries and lets it
+        // continue for the full extent of its biome region.
+        if (biome == RoomBiome.PILLARS) {
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    int worldX = startX + x;
+                    int worldZ = startZ + z;
+                    if (Math.floorMod(worldX, 3) == 0 && Math.floorMod(worldZ, 3) == 0) {
+                        for (int height = 1; height <= WALL_HEIGHT; height++) {
+                            mark(positions, startX, startZ, worldX,
+                                    ROOM_FLOOR_Y + height, worldZ);
+                        }
+                    }
+                }
+            }
+            return toPlan(positions, startX, startZ);
         }
 
         // Each shared border is calculated from its world coordinates, so both
@@ -113,6 +135,10 @@ public final class RoomWorldGenerator {
             }
         }
 
+        return toPlan(positions, startX, startZ);
+    }
+
+    private static List<BlockPos> toPlan(BitSet positions, int startX, int startZ) {
         List<BlockPos> plan = new ArrayList<>(positions.cardinality());
         for (int index = positions.nextSetBit(0); index >= 0; index = positions.nextSetBit(index + 1)) {
             int layer = index / 256;
