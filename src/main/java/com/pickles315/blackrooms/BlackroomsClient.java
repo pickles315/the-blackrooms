@@ -3,6 +3,8 @@ package com.pickles315.blackrooms;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** Client-side player-height visibility control for Backrooms blocks. */
 public final class BlackroomsClient implements ClientModInitializer {
@@ -19,8 +21,22 @@ public final class BlackroomsClient implements ClientModInitializer {
         if (hide != lastHidden) {
             lastHidden = hide;
             BackroomsClientState.hideBackroomsBlocks = hide;
-            if (client.levelRenderer != null) {
-                client.levelRenderer.scheduleTerrainUpdate();
+
+            // Mark the nearby generated floor sections dirty so Minecraft rebuilds
+            // their meshes using the new conditional render shape.
+            if (client.levelRenderer != null && client.level != null && client.player != null) {
+                int playerX = client.player.blockPosition().getX();
+                int playerZ = client.player.blockPosition().getZ();
+                int radius = 128;
+                for (int x = playerX - radius; x <= playerX + radius; x += 16) {
+                    for (int z = playerZ - radius; z <= playerZ + radius; z += 16) {
+                        BlockPos pos = new BlockPos(x, RoomWorldGenerator.ROOM_FLOOR_Y, z);
+                        BlockState state = client.level.getBlockState(pos);
+                        if (state.getBlock() == Blackrooms.BACKROOMS_BLOCK) {
+                            client.levelRenderer.blockChanged(client.level, pos, state, state, 3);
+                        }
+                    }
+                }
             }
         }
     }
