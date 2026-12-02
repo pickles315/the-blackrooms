@@ -1,0 +1,17 @@
+{
+  "type": "blackrooms:backrooms",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "minecraft:the_void",
+      "features": false,
+      "lakes": false,
+      "layers": [
+        {
+          "block": "minecraft:stone",
+          "height": 1
+        }
+      ]
+    }
+  }
+}
