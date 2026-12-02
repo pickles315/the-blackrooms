@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        required: true
+        default: minor
+        type: choice
+        options:
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: blackrooms-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Version, build, and publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+
+      - name: Increment version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          props = Path('gradle.properties')
+          lines = props.read_text().splitlines()
+          version_line = next(i for i, line in enumerate(lines) if line.startswith('mod_version='))
+          current = lines[version_line].split('=', 1)[1].strip()
+          major, minor = map(int, current.split('.'))
+          if os.environ['BUMP'] == 'major':
+              major += 1
+              minor = 0
+          else:
+              minor += 1
+          version = f'{major}.{minor}'
+          lines[version_line] = f'mod_version={version}'
+          props.write_text('\n'.join(lines) + '\n')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'version={version}\n')
+          PY
+
+      - name: Commit version and create tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add gradle.properties
+          git commit -m "chore: release v${VERSION}"
+          git tag "v${VERSION}"
+          git push origin HEAD:main --follow-tags
+
+      - name: Build release JAR
+        run: gradle build
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v${VERSION}" "build/libs/the-blackrooms-${VERSION}.jar" \
+            --title "The Blackrooms ${VERSION}" \
+            --generate-notes
