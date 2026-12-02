@@ -26,10 +26,20 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.8.2'
+          gradle-version: '9.7.1'
 
-      - name: Build
-        run: gradle build
+      - name: Build (retry transient repository errors)
+        run: |
+          for attempt in 1 2 3; do
+            if gradle build; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build attempt $attempt failed; retrying after a short delay..."
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
