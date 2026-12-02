@@ -66,6 +66,9 @@ jobs:
               output.write(f'version={version}\n')
           PY
 
+      - name: Build release JAR
+        run: gradle build
+
       - name: Commit version and create tag
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -76,9 +79,6 @@ jobs:
           git commit -m "chore: release v${VERSION}"
           git tag "v${VERSION}"
           git push origin HEAD:main --follow-tags
-
-      - name: Build release JAR
-        run: gradle build
 
       - name: Publish GitHub Release
         env:
