@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
@@ -25,9 +27,13 @@ import java.util.Queue;
 public final class Blackrooms implements ModInitializer {
     public static final String MOD_ID = "blackrooms";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    private static final Identifier BACKROOMS_BLOCK_ID = Identifier.fromNamespaceAndPath(MOD_ID, "backrooms_block");
+    private static final ResourceKey<Block> BACKROOMS_BLOCK_KEY =
+            ResourceKey.create(Registries.BLOCK, BACKROOMS_BLOCK_ID);
     public static final Block BACKROOMS_BLOCK = new BackroomsBlock(
             BlockBehaviour.Properties.ofFullCopy(Blocks.STONE)
                     .noOcclusion()
+                    .setId(BACKROOMS_BLOCK_KEY)
     );
 
     // Higher throughput makes floors, walls, and the new roof finish sooner,
@@ -40,7 +46,7 @@ public final class Blackrooms implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("The Blackrooms is initializing...");
         net.minecraft.core.Registry.register(BuiltInRegistries.BLOCK,
-                Identifier.fromNamespaceAndPath(MOD_ID, "backrooms_block"), BACKROOMS_BLOCK);
+                BACKROOMS_BLOCK_ID, BACKROOMS_BLOCK);
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
             // Never place a full room directly inside the chunk-load callback.
