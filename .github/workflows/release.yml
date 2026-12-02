@@ -15,81 +15,30 @@ concurrency:
 
 jobs:
   release:
-    # Publish only after a successful normal build. Ignore the version-bump commit
-    # made by this workflow so it cannot trigger an endless release loop.
-    if: >-
-      ${{ github.event.workflow_run.conclusion == 'success' &&
-          github.event.workflow_run.head_branch == 'main' &&
-          !startsWith(github.event.workflow_run.head_commit.message, 'chore: release v') &&
-          !startsWith(github.event.workflow_run.head_commit.message, 'ci:') }}
-    name: Version, build, and publish
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    name: Publish built JAR
     runs-on: ubuntu-latest
     steps:
-      - name: Check out latest main
-        uses: actions/checkout@v4
+      - name: Download JAR from the completed build
+        uses: actions/download-artifact@v4
         with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Set up Java 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.7.1'
-
-      - name: Increment version
-        id: version
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          props = Path('gradle.properties')
-          lines = props.read_text().splitlines()
-          version_line = next(i for i, line in enumerate(lines) if line.startswith('mod_version='))
-          current = lines[version_line].split('=', 1)[1].strip()
-          major, minor = map(int, current.split('.'))
-          minor += 1
-          version = f'{major}.{minor}'
-          lines[version_line] = f'mod_version={version}'
-          props.write_text('\n'.join(lines) + '\n')
-          with open(__import__('os').environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write(f'version={version}\n')
-          PY
-
-      - name: Build release JAR (retry transient repository errors)
-        run: |
-          for attempt in 1 2 3; do
-            if gradle build; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Build attempt $attempt failed; retrying after a short delay..."
-              sleep $((attempt * 20))
-            fi
-          done
-          exit 1
-
-      - name: Commit version and create tag
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add gradle.properties
-          git commit -m "chore: release v${VERSION}"
-          git tag "v${VERSION}"
-          git push origin HEAD:main --follow-tags
+          name: the-blackrooms-release
+          path: dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v${VERSION}" "build/libs/the-blackrooms-${VERSION}.jar" \
+          JAR="$(find dist -maxdepth 2 -type f -name '*.jar' | head -n 1)"
+          if [ -z "$JAR" ]; then
+            echo "No built JAR was downloaded."
+            exit 1
+          fi
+          FILE="${JAR##*/}"
+          VERSION="${FILE#the-blackrooms-}"
+          VERSION="${VERSION%.jar}"
+          gh release create "v${VERSION}" "$JAR" \
             --title "The Blackrooms ${VERSION}" \
             --generate-notes
