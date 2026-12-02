@@ -20,6 +20,8 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -47,6 +49,8 @@ public final class Blackrooms implements ModInitializer {
             });
     private static final Map<ServerLevel, List<GenerationTask>> PENDING =
             new IdentityHashMap<>();
+    private static final Map<ServerLevel, Set<Long>> SCHEDULED_CHUNKS =
+            new IdentityHashMap<>();
 
     @Override
     public void onInitialize() {
@@ -68,13 +72,21 @@ public final class Blackrooms implements ModInitializer {
                     RoomWorldGenerator.ROOM_FLOOR_Y, chunkZ * 16 + 8);
             if (chunk.getBlockState(marker).is(BACKROOMS_BLOCK)) return;
 
+            long chunkKey = net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ);
+            Set<Long> scheduled = SCHEDULED_CHUNKS.computeIfAbsent(level, ignored -> new HashSet<>());
+            if (!scheduled.add(chunkKey)) return;
+
             long seed = level.getSeed();
             CompletableFuture.supplyAsync(() -> RoomWorldGenerator.createPlan(seed, chunkX, chunkZ), PLANNER)
-                    .thenAccept(plan -> level.getServer().execute(() -> {
-                        if (!plan.isEmpty()) {
-                            PENDING.computeIfAbsent(level, ignored -> new ArrayList<>())
-                                    .add(new GenerationTask(level, chunkX, chunkZ, plan.iterator()));
+                    .whenComplete((plan, error) -> level.getServer().execute(() -> {
+                        if (error != null || plan == null || plan.isEmpty()) {
+                            Set<Long> active = SCHEDULED_CHUNKS.get(level);
+                            if (active != null) active.remove(chunkKey);
+                            if (error != null) LOGGER.error("Failed to plan Backrooms chunk {}, {}", chunkX, chunkZ, error);
+                            return;
                         }
+                        PENDING.computeIfAbsent(level, ignored -> new ArrayList<>())
+                                .add(new GenerationTask(level, chunkX, chunkZ, plan.iterator()));
                     }));
         });
 
@@ -98,7 +110,11 @@ public final class Blackrooms implements ModInitializer {
                     placed++;
                     taskPlaced++;
                 }
-                if (!task.positions.hasNext()) queue.remove(task);
+                if (!task.positions.hasNext()) {
+                    queue.remove(task);
+                    Set<Long> active = SCHEDULED_CHUNKS.get(level);
+                    if (active != null) active.remove(net.minecraft.world.level.ChunkPos.asLong(task.chunkX, task.chunkZ));
+                }
             }
             if (queue.isEmpty()) PENDING.remove(level);
         });
