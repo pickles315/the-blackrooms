@@ -1,8 +1,5 @@
 package com.pickles315.blackrooms;
 
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -12,13 +9,15 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.server.level.ServerLevel;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayDeque;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
@@ -37,8 +36,6 @@ public final class Blackrooms implements ModInitializer {
                     .setId(BACKROOMS_BLOCK_KEY)
     );
 
-    // Process a larger batch, but cap the work by elapsed time to avoid long
-    // server-tick stalls when several chunks enter the generation queue.
     private static final int MAX_BLOCKS_PER_TICK = 8192;
     private static final long GENERATION_BUDGET_NANOS = 6_000_000L;
     private static final ExecutorService PLANNER = Executors.newFixedThreadPool(
@@ -57,9 +54,19 @@ public final class Blackrooms implements ModInitializer {
                 BACKROOMS_BLOCK_ID, BACKROOMS_BLOCK);
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
-            if (!generated || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+            if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+
             int chunkX = chunk.getPos().x();
             int chunkZ = chunk.getPos().z();
+
+            // Do not rely on the 'generated' flag: chunks created before the mod
+            // was installed (or loaded from an existing save) also need their
+            // Backrooms sections populated. The center floor block is a stable
+            // marker because every generated Backrooms chunk has one.
+            BlockPos marker = new BlockPos(chunkX * 16 + 8,
+                    RoomWorldGenerator.ROOM_FLOOR_Y, chunkZ * 16 + 8);
+            if (chunk.getBlockState(marker).is(BACKROOMS_BLOCK)) return;
+
             long seed = level.getSeed();
             CompletableFuture.supplyAsync(() -> RoomWorldGenerator.createPlan(seed, chunkX, chunkZ), PLANNER)
                     .thenAccept(plan -> level.getServer().execute(() -> {
@@ -72,9 +79,7 @@ public final class Blackrooms implements ModInitializer {
 
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
             Queue<GenerationTask> queue = PENDING.get(level);
-            if (queue == null) {
-                return;
-            }
+            if (queue == null) return;
 
             long deadline = System.nanoTime() + GENERATION_BUDGET_NANOS;
             int placed = 0;
@@ -82,25 +87,17 @@ public final class Blackrooms implements ModInitializer {
                     && System.nanoTime() < deadline
                     && !queue.isEmpty()) {
                 GenerationTask task = queue.peek();
-
                 while (placed < MAX_BLOCKS_PER_TICK
                         && System.nanoTime() < deadline
                         && task.positions.hasNext()) {
                     RoomWorldGenerator.placeBlock(task.level, task.positions.next());
                     placed++;
                 }
-
-                if (!task.positions.hasNext()) {
-                    queue.remove();
-                }
+                if (!task.positions.hasNext()) queue.remove();
             }
-
-            if (queue.isEmpty()) {
-                PENDING.remove(level);
-            }
+            if (queue.isEmpty()) PENDING.remove(level);
         });
     }
 
-    private record GenerationTask(ServerLevel level, Iterator<BlockPos> positions) {
-    }
+    private record GenerationTask(ServerLevel level, Iterator<BlockPos> positions) {}
 }
