@@ -72,8 +72,8 @@ public final class RoomWorldGenerator {
             }
         }
 
-        // A glass roof closes each generated room while allowing the later
-        // client-side rendering pass to hide it from players inside the Backrooms.
+        // The stone-looking custom block uses glass-like lighting and
+        // client-side visibility controlled by the player's height.
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 positions.add(new BlockPos(startX + x, ROOM_ROOF_Y, startZ + z));
@@ -202,7 +202,7 @@ public final class RoomWorldGenerator {
     public static void placeBlock(ServerLevel level, BlockPos pos) {
         // The Backrooms roof is stone. Its special visibility and shadow
         // behavior will be handled by the client rendering system later.
-        level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(pos, Blackrooms.BACKROOMS_BLOCK.defaultBlockState(), 2);
     }
 
     private static long mix(long value) {
