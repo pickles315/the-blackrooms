@@ -8,6 +8,9 @@
     "pickles315"
   ],
   "environment": "*",
+  "mixins": [
+    "blackrooms.mixins.json"
+  ],
   "entrypoints": {
     "main": [
       "com.pickles315.blackrooms.Blackrooms"
