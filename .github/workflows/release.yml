@@ -38,7 +38,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          JAR="$(find dist -maxdepth 2 -type f -name '*.jar' | head -n 1)"
+          JAR="$(find dist -maxdepth 2 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
           if [ -z "$JAR" ]; then
             echo "No built JAR was downloaded."
             exit 1
