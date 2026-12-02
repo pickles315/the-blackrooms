@@ -5,6 +5,10 @@ on:
     workflows: ["Build"]
     types: [completed]
     branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: write
@@ -15,29 +19,22 @@ concurrency:
 
 jobs:
   release:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && github.event.head_commit.message == 'fix: retry release without rebuilding') }}
     name: Publish built JAR
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        if: ${{ github.event.workflow_run.event == 'push' }}
         uses: actions/checkout@v4
 
-      - name: Ignore pull request builds
-        if: ${{ github.event.workflow_run.event != 'push' }}
-        run: echo 'This was not a push build; release will be skipped.'
-
       - name: Download JAR from the completed build
-        if: ${{ github.event.workflow_run.event == 'push' }}
         uses: actions/download-artifact@v4
         with:
           name: the-blackrooms-release
           path: dist
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || '46785209333' }}
           github-token: ${{ github.token }}
 
       - name: Publish GitHub Release
-        if: ${{ github.event.workflow_run.event == 'push' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -50,5 +47,6 @@ jobs:
           VERSION="${FILE#the-blackrooms-}"
           VERSION="${VERSION%.jar}"
           gh release create "v${VERSION}" "$JAR" \
+            --repo pickles315/the-blackrooms \
             --title "The Blackrooms ${VERSION}" \
             --generate-notes
