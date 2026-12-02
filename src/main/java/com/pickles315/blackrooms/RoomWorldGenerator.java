@@ -19,7 +19,7 @@ public final class RoomWorldGenerator {
     private static final int WALL_HEIGHT = 4;
     private static final int DOOR_WIDTH = 2;
     private static final int DOOR_HEIGHT = 2;
-    private static final int REGION_SIZE = 8;
+    private static final int REGION_CELL_SIZE = 16;
     private static final int CLUSTER_SIZE = 4;
 
     private enum RoomBiome {
@@ -211,13 +211,90 @@ public final class RoomWorldGenerator {
         }
     }
 
-    /** Assigns broad 8x8-chunk regions a stable generation biome. */
+    /**
+     * Assigns chunks to irregular, variable-sized biome regions.
+     *
+     * Each cell contains one deterministic biome seed point. A weighted
+     * Voronoi search gives regions different sizes, while low-frequency domain
+     * warping bends their borders into connected spillover fingers instead of
+     * square grid edges. Everything is derived from the world seed, so region
+     * shapes remain stable across chunk loads and server restarts.
+     */
     private static RoomBiome biomeAt(long seed, int chunkX, int chunkZ) {
-        int regionX = Math.floorDiv(chunkX, REGION_SIZE);
-        int regionZ = Math.floorDiv(chunkZ, REGION_SIZE);
-        long value = mix(seed ^ (long) regionX * 0x632BE59BD9B4E019L
-                ^ (long) regionZ * 0x9E3779B97F4A7C15L ^ 0xD1B54A32D192ED03L);
-        return RoomBiome.values()[(int) Math.floorMod(value, RoomBiome.values().length)];
+        double warpedX = chunkX
+                + valueNoise(seed ^ 0x243F6A8885A308D3L, chunkX, chunkZ, 6) * 3.4;
+        double warpedZ = chunkZ
+                + valueNoise(seed ^ 0x13198A2E03707344L, chunkX, chunkZ, 6) * 3.4;
+
+        int cellX = Math.floorDiv(chunkX, REGION_CELL_SIZE);
+        int cellZ = Math.floorDiv(chunkZ, REGION_CELL_SIZE);
+        double bestScore = Double.POSITIVE_INFINITY;
+        RoomBiome selected = RoomBiome.CUBICLES;
+
+        // Search a generous neighborhood so even unusually large regions
+        // cannot cause gaps or depend on which chunk happened to load first.
+        for (int rz = cellZ - 2; rz <= cellZ + 2; rz++) {
+            for (int rx = cellX - 2; rx <= cellX + 2; rx++) {
+                long site = mix(seed ^ (long) rx * 0x632BE59BD9B4E019L
+                        ^ (long) rz * 0x9E3779B97F4A7C15L
+                        ^ 0xD1B54A32D192ED03L);
+                double offsetX = 2.0 + unit(site) * (REGION_CELL_SIZE - 4.0);
+                double offsetZ = 2.0 + unit(mix(site ^ 0xA4093822299F31D0L))
+                        * (REGION_CELL_SIZE - 4.0);
+                double centerX = rx * (double) REGION_CELL_SIZE + offsetX;
+                double centerZ = rz * (double) REGION_CELL_SIZE + offsetZ;
+
+                // Region scale ranges from compact pockets to broad territories.
+                double size = 0.72 + unit(mix(site ^ 0x082EFA98EC4E6C89L)) * 1.18;
+                double dx = warpedX - centerX;
+                double dz = warpedZ - centerZ;
+                double score = (dx * dx + dz * dz) / (size * size);
+                if (score < bestScore) {
+                    bestScore = score;
+                    selected = biomeFromSeed(site);
+                }
+            }
+        }
+        return selected;
+    }
+
+    /** Weighted biome selection keeps the rarer layouts special. */
+    private static RoomBiome biomeFromSeed(long value) {
+        int roll = (int) Math.floor(unit(mix(value ^ 0x452821E638D01377L)) * 100.0);
+        if (roll < 27) return RoomBiome.CUBICLES;
+        if (roll < 39) return RoomBiome.GRAVEYARD;
+        if (roll < 64) return RoomBiome.THE_HALLS;
+        if (roll < 88) return RoomBiome.MAZE;
+        return RoomBiome.PILLARS;
+    }
+
+    private static double unit(long value) {
+        return (value >>> 11) * 0x1.0p-53;
+    }
+
+    /** Smooth value noise in chunk coordinates, used to bend region borders. */
+    private static double valueNoise(long seed, int x, int z, int scale) {
+        int x0 = Math.floorDiv(x, scale);
+        int z0 = Math.floorDiv(z, scale);
+        double tx = smooth(Math.floorMod(x, scale) / (double) scale);
+        double tz = smooth(Math.floorMod(z, scale) / (double) scale);
+        double a = lattice(seed, x0, z0);
+        double b = lattice(seed, x0 + 1, z0);
+        double c = lattice(seed, x0, z0 + 1);
+        double d = lattice(seed, x0 + 1, z0 + 1);
+        double top = a + (b - a) * tx;
+        double bottom = c + (d - c) * tx;
+        return (top + (bottom - top) * tz) * 2.0 - 1.0;
+    }
+
+    private static double lattice(long seed, int x, int z) {
+        long value = mix(seed ^ (long) x * 0x94D049BB133111EBL
+                ^ (long) z * 0xBF58476D1CE4E5B9L);
+        return unit(value);
+    }
+
+    private static double smooth(double value) {
+        return value * value * (3.0 - 2.0 * value);
     }
 
     /** Coarse 4x4-chunk density cells form connected clusters or sparse gaps. */
