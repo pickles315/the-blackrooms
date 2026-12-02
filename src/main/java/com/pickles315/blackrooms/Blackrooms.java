@@ -10,40 +10,46 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayDeque;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 
 public final class Blackrooms implements ModInitializer {
     public static final String MOD_ID = "blackrooms";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    private static final int BLOCKS_PER_TICK = 64;
-    private static final Queue<GenerationTask> PENDING = new ArrayDeque<>();
+    // Higher throughput makes floors, walls, and the new roof finish sooner,
+    // while still spreading placement over multiple server ticks.
+    private static final int BLOCKS_PER_TICK = 512;
+    private static final Map<ServerLevel, Queue<GenerationTask>> PENDING =
+            new IdentityHashMap<>();
 
     @Override
     public void onInitialize() {
         LOGGER.info("The Blackrooms is initializing...");
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
-            // Never place hundreds of blocks inside the chunk-load callback.
-            // Spawn selection can load chunks before normal server ticking begins.
+            // Never place a full room directly inside the chunk-load callback.
             if (generated) {
                 List<BlockPos> plan = RoomWorldGenerator.createPlan(level, chunk);
                 if (!plan.isEmpty()) {
-                    PENDING.add(new GenerationTask(level, plan.iterator()));
+                    PENDING.computeIfAbsent(level, ignored -> new ArrayDeque<>())
+                            .add(new GenerationTask(level, plan.iterator()));
                 }
             }
         });
 
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
+            Queue<GenerationTask> queue = PENDING.get(level);
+            if (queue == null) {
+                return;
+            }
+
             int remaining = BLOCKS_PER_TICK;
-            while (remaining > 0 && !PENDING.isEmpty()) {
-                GenerationTask task = PENDING.peek();
-                if (task.level != level) {
-                    // Leave tasks belonging to another world for that world's tick.
-                    break;
-                }
+            while (remaining > 0 && !queue.isEmpty()) {
+                GenerationTask task = queue.peek();
 
                 while (remaining > 0 && task.positions.hasNext()) {
                     RoomWorldGenerator.placeBlock(task.level, task.positions.next());
@@ -51,8 +57,12 @@ public final class Blackrooms implements ModInitializer {
                 }
 
                 if (!task.positions.hasNext()) {
-                    PENDING.remove();
+                    queue.remove();
                 }
+            }
+
+            if (queue.isEmpty()) {
+                PENDING.remove(level);
             }
         });
     }
