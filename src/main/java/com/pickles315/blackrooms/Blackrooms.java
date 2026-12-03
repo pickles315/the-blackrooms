@@ -40,6 +40,17 @@ public final class Blackrooms implements ModInitializer {
                     .setId(BACKROOMS_BLOCK_KEY)
     );
 
+    private static final Identifier MAZE_PORTAL_BLOCK_ID =
+            Identifier.fromNamespaceAndPath(MOD_ID, "maze_portal");
+    private static final ResourceKey<Block> MAZE_PORTAL_BLOCK_KEY =
+            ResourceKey.create(Registries.BLOCK, MAZE_PORTAL_BLOCK_ID);
+    public static final Block MAZE_PORTAL_BLOCK = new MazePortalBlock(
+            BlockBehaviour.Properties.of()
+                    .noCollission()
+                    .noOcclusion()
+                    .setId(MAZE_PORTAL_BLOCK_KEY)
+    );
+
     private static final int MAX_BLOCKS_PER_TICK = 8192;
     private static final long GENERATION_BUDGET_NANOS = 8_000_000L;
     private static final int MAX_BLOCKS_PER_TASK_PER_TICK = 256;
@@ -59,6 +70,8 @@ public final class Blackrooms implements ModInitializer {
         LOGGER.info("The Blackrooms is initializing...");
         net.minecraft.core.Registry.register(BuiltInRegistries.BLOCK,
                 BACKROOMS_BLOCK_ID, BACKROOMS_BLOCK);
+        net.minecraft.core.Registry.register(BuiltInRegistries.BLOCK,
+                MAZE_PORTAL_BLOCK_ID, MAZE_PORTAL_BLOCK);
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
             if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
@@ -70,8 +83,8 @@ public final class Blackrooms implements ModInitializer {
             // was installed (or loaded from an existing save) also need their
             // Backrooms sections populated. The center floor block is a stable
             // marker because every generated Backrooms chunk has one.
-            BlockPos marker = new BlockPos(chunkX * 16 + 8,
-                    RoomWorldGenerator.ROOM_FLOOR_Y, chunkZ * 16 + 8);
+            BlockPos marker = new BlockPos(chunkX * 16,
+                    RoomWorldGenerator.ROOM_FLOOR_Y, chunkZ * 16);
             if (chunk.getBlockState(marker).is(BACKROOMS_BLOCK)) return;
 
             long chunkKey = net.minecraft.world.level.ChunkPos.pack(chunkX, chunkZ);
