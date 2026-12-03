@@ -2,6 +2,8 @@ package com.pickles315.blackrooms;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,6 +24,18 @@ public final class BackroomsBlock extends Block {
     @Override
     protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
         // Disable ambient-occlusion darkening on and around Backrooms blocks.
+        return 1.0F;
+    }
+
+    @Override
+    protected int getLightBlock(BlockState state) {
+        // Backrooms blocks never attenuate skylight.
+        return 0;
+    }
+
+    @Override
+    protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+        // Prevent ambient-occlusion darkening from Backrooms block geometry.
         return 1.0F;
     }
 
