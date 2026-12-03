@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.Collections;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -103,6 +105,34 @@ public final class Blackrooms implements ModInitializer {
                         PENDING.computeIfAbsent(level, ignored -> new ArrayList<>())
                                 .add(new GenerationTask(level, chunkX, chunkZ, plan.iterator()));
                     }));
+        });
+
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (ServerLevel level : server.getAllLevels()) {
+                if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) continue;
+                for (ServerPlayer player : level.players()) {
+                    double y = player.getY();
+                    if (y < RoomWorldGenerator.ROOM_FLOOR_Y - 1.0) {
+                        int chunkX = player.chunkPosition().x();
+                        int chunkZ = player.chunkPosition().z();
+                        int blockX = BlockPos.containing(player.position()).getX();
+                        int blockZ = BlockPos.containing(player.position()).getZ();
+                        int localX = Math.floorMod(blockX, 16);
+                        int localZ = Math.floorMod(blockZ, 16);
+                        if (MazePortalPlacement.hasPortal(level.getSeed(), chunkX, chunkZ)
+                                && MazePortalPlacement.isOpening(localX, localZ)) {
+                            MazeWorldGenerator.prepare(level, 0, 0, 3);
+                            player.teleportTo(level, 1.5, MazeWorldGenerator.MAZE_FLOOR_Y + 1.0,
+                                    1.5, Collections.emptySet(), player.getYRot(), 0.0F, true);
+                        }
+                    } else if (y >= MazeWorldGenerator.MAZE_FLOOR_Y - 5
+                            && y <= MazeWorldGenerator.MAZE_FLOOR_Y + 8) {
+                        int cellX = Math.floorDiv((int) Math.floor(player.getX()), MazeWorldGenerator.CELL_SIZE);
+                        int cellZ = Math.floorDiv((int) Math.floor(player.getZ()), MazeWorldGenerator.CELL_SIZE);
+                        MazeWorldGenerator.prepare(level, cellX, cellZ, 3);
+                    }
+                }
+            }
         });
 
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
