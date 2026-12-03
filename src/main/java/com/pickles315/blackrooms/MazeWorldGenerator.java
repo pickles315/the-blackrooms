@@ -67,17 +67,22 @@ public final class MazeWorldGenerator {
                 set(level, pos, portalX, y, portalZ + offset, Blocks.AIR);
                 set(level, pos, portalX + 1, y, portalZ + offset, Blocks.AIR);
 
-                set(level, pos, portalX - 1, y, portalZ + offset, Blocks.BLACK_CONCRETE);
-                set(level, pos, portalX + 2, y, portalZ + offset, Blocks.BLACK_CONCRETE);
-                set(level, pos, portalX + offset, y, portalZ - 1, Blocks.BLACK_CONCRETE);
-                set(level, pos, portalX + offset, y, portalZ + 2, Blocks.BLACK_CONCRETE);
+                // The upper part stays a narrow shaft. Near the bottom it
+                // opens into a wider chamber so the maze is visible in depth.
+                if (y >= RoomWorldGenerator.ROOM_FLOOR_Y - 2) {
+                    set(level, pos, portalX - 1, y, portalZ + offset, Blocks.BLACK_CONCRETE);
+                    set(level, pos, portalX + 2, y, portalZ + offset, Blocks.BLACK_CONCRETE);
+                    set(level, pos, portalX + offset, y, portalZ - 1, Blocks.BLACK_CONCRETE);
+                    set(level, pos, portalX + offset, y, portalZ + 2, Blocks.BLACK_CONCRETE);
+                }
             }
         }
 
-        // Cut the exact 2x2 aperture through the maze ceiling. The player
-        // drops into a normal horizontal corridor and lands on its floor.
-        for (int x = 0; x < MazePortalPlacement.SIZE; x++) {
-            for (int z = 0; z < MazePortalPlacement.SIZE; z++) {
+        // Widen the lower end into a 6x6 viewing/landing chamber. Its sides
+        // still lead into the generated N/S/E/W maze, while the top remains
+        // the requested 2x2 opening in the Level 0 floor.
+        for (int x = -2; x < 4; x++) {
+            for (int z = -2; z < 4; z++) {
                 set(level, pos, portalX + x, MAZE_CEILING_Y, portalZ + z, Blocks.AIR);
             }
         }
