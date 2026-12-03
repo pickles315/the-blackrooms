@@ -16,7 +16,7 @@ import java.util.Set;
  * a second camera or a backend-specific framebuffer.
  */
 public final class MazeWorldGenerator {
-    public static final int MAZE_FLOOR_Y = 300;
+    public static final int MAZE_FLOOR_Y = 310;
     public static final int CELL_SIZE = 4;
     private static final int MAZE_CEILING_Y = MAZE_FLOOR_Y + 4;
     private static final Set<Long> GENERATED = new HashSet<>();
