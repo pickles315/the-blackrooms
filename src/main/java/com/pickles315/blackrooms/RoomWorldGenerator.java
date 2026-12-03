@@ -16,7 +16,10 @@ import java.util.SplittableRandom;
 public final class RoomWorldGenerator {
     public static final int ROOM_FLOOR_Y = 320;
     public static final int ROOM_ROOF_Y = ROOM_FLOOR_Y + 5;
+    private static final int HIGH_ROOM_ROOF_Y = ROOM_FLOOR_Y + 9;
     private static final int WALL_HEIGHT = 4;
+    private static final int HIGH_WALL_HEIGHT = 8;
+    private static final int MAX_GENERATED_LAYER = 9;
     private static final int DOOR_WIDTH = 2;
     private static final int DOOR_HEIGHT = 2;
     private static final int REGION_CELL_SIZE = 12;
@@ -27,6 +30,8 @@ public final class RoomWorldGenerator {
         GRAVEYARD(0.30, 0.24, 0.18, 0.05),
         THE_HALLS(0.82, 0.76, 0.68, 0.10),
         MAZE(0.99, 0.96, 0.92, 0.08),
+        DENSE_MAZE(1.0, 1.0, 1.0, 0.02),
+        HIGH_CEILINGS(0.82, 0.76, 0.68, 0.10),
         PILLARS(0.0, 0.0, 0.0, 0.0);
 
         final double wallChance;
@@ -48,12 +53,14 @@ public final class RoomWorldGenerator {
 
     /** Creates a deterministic block placement plan; placement is spread across server ticks. */
     public static List<BlockPos> createPlan(long seed, int chunkX, int chunkZ) {
-        BitSet positions = new BitSet(6 * 16 * 16);
+        BitSet positions = new BitSet((MAX_GENERATED_LAYER + 1) * 16 * 16);
         int startX = chunkX * 16;
         int startZ = chunkZ * 16;
 
         RoomBiome biome = biomeAt(seed, chunkX, chunkZ);
         double cluster = clusterStrength(seed, chunkX, chunkZ);
+        int wallHeight = biome == RoomBiome.HIGH_CEILINGS ? HIGH_WALL_HEIGHT : WALL_HEIGHT;
+        int roofY = biome == RoomBiome.HIGH_CEILINGS ? HIGH_ROOM_ROOF_Y : ROOM_ROOF_Y;
         
         // The continuous floor makes the generated area feel like one vast place.
         for (int x = 0; x < 16; x++) {
@@ -66,7 +73,7 @@ public final class RoomWorldGenerator {
         // client-side visibility controlled by the player's height.
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                mark(positions, startX, startZ, startX + x, ROOM_ROOF_Y, startZ + z);
+                mark(positions, startX, startZ, startX + x, roofY, startZ + z);
             }
         }
 
@@ -81,7 +88,7 @@ public final class RoomWorldGenerator {
                     int worldX = startX + x;
                     int worldZ = startZ + z;
                     if (Math.floorMod(worldX, 3) == 0 && Math.floorMod(worldZ, 3) == 0) {
-                        for (int height = 1; height <= WALL_HEIGHT; height++) {
+                        for (int height = 1; height <= wallHeight; height++) {
                             mark(positions, startX, startZ, worldX,
                                     ROOM_FLOOR_Y + height, worldZ);
                         }
@@ -103,9 +110,10 @@ public final class RoomWorldGenerator {
                 ^ (long) chunkX * 341873128712L
                 ^ (long) chunkZ * 132897987541L ^ 0x6A09E667F3BCC909L));
 
-        int interiorAttempts = biome == RoomBiome.MAZE ? 10
+        int interiorAttempts = biome == RoomBiome.DENSE_MAZE ? 20
+                : biome == RoomBiome.MAZE ? 10
                 : biome == RoomBiome.CUBICLES ? 8
-                : biome == RoomBiome.THE_HALLS ? 6 : 2;
+                : biome == RoomBiome.THE_HALLS || biome == RoomBiome.HIGH_CEILINGS ? 6 : 2;
 
         for (int i = 0; i < interiorAttempts; i++) {
             if (random.nextDouble() >= biome.extraWallChance * cluster) {
@@ -123,7 +131,7 @@ public final class RoomWorldGenerator {
                     + random.nextInt(Math.max(1, length - DOOR_WIDTH - 1));
 
             for (int offset = from; offset < Math.min(15, from + length); offset++) {
-                for (int height = 1; height <= WALL_HEIGHT; height++) {
+                for (int height = 1; height <= wallHeight; height++) {
                     if (doorway && offset >= doorStart && offset < doorStart + DOOR_WIDTH
                             && height <= DOOR_HEIGHT) {
                         continue;
@@ -170,6 +178,8 @@ public final class RoomWorldGenerator {
         double chance = Math.max(biome.wallChance * cluster,
                 neighborBiome.wallChance * neighborCluster);
         double extension = Math.max(biome.extensionChance, neighborBiome.extensionChance);
+        int wallHeight = (biome == RoomBiome.HIGH_CEILINGS || neighborBiome == RoomBiome.HIGH_CEILINGS)
+                ? HIGH_WALL_HEIGHT : WALL_HEIGHT;
         long edgeX = side == 2 ? chunkX : side == 3 ? chunkX + 1L : chunkX;
         long edgeZ = side == 0 ? chunkZ : side == 1 ? chunkZ + 1L : chunkZ;
         long orientation = (side < 2) ? 0x4F1BBCDCBFA54001L : 0x369DEA0F31A53F85L;
@@ -212,7 +222,7 @@ public final class RoomWorldGenerator {
 
     private static void mark(BitSet positions, int startX, int startZ, int worldX, int y, int worldZ) {
         int x = worldX - startX, z = worldZ - startZ, layer = y - ROOM_FLOOR_Y;
-        if (x >= 0 && x < 16 && z >= 0 && z < 16 && layer >= 0 && layer < 6) {
+        if (x >= 0 && x < 16 && z >= 0 && z < 16 && layer >= 0 && layer <= MAX_GENERATED_LAYER) {
             positions.set(layer * 256 + z * 16 + x);
         }
     }
@@ -267,10 +277,12 @@ public final class RoomWorldGenerator {
     /** Weighted biome selection keeps the rarer layouts special. */
     private static RoomBiome biomeFromSeed(long value) {
         int roll = (int) Math.floor(unit(mix(value ^ 0x452821E638D01377L)) * 100.0);
-        if (roll < 24) return RoomBiome.CUBICLES;
-        if (roll < 42) return RoomBiome.GRAVEYARD;
-        if (roll < 62) return RoomBiome.THE_HALLS;
-        if (roll < 84) return RoomBiome.MAZE;
+        if (roll < 20) return RoomBiome.CUBICLES;
+        if (roll < 35) return RoomBiome.GRAVEYARD;
+        if (roll < 52) return RoomBiome.THE_HALLS;
+        if (roll < 68) return RoomBiome.MAZE;
+        if (roll < 78) return RoomBiome.DENSE_MAZE;
+        if (roll < 88) return RoomBiome.HIGH_CEILINGS;
         return RoomBiome.PILLARS;
     }
 
