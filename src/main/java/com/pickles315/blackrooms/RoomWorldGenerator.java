@@ -88,6 +88,14 @@ public final class RoomWorldGenerator {
             }
         }
 
+        // Seal the vertical step where this chunk meets a neighboring
+        // chunk with a different ceiling height. Without these risers,
+        // players can climb into the space above the lower ceiling and escape.
+        addCeilingRiser(positions, startX, startZ, seed, chunkX, chunkZ, roofY, 0);
+        addCeilingRiser(positions, startX, startZ, seed, chunkX, chunkZ, roofY, 1);
+        addCeilingRiser(positions, startX, startZ, seed, chunkX, chunkZ, roofY, 2);
+        addCeilingRiser(positions, startX, startZ, seed, chunkX, chunkZ, roofY, 3);
+
         // The Pillars biome is a continuous field of four-block-high columns.
         // Columns are aligned to world coordinates, with exactly two empty
         // blocks between neighboring columns in both horizontal directions.
@@ -229,6 +237,30 @@ public final class RoomWorldGenerator {
                             : chunkZ * 16 + offset;
                     mark(positions, startX, startZ, x, ROOM_FLOOR_Y + height, z);
                 }
+            }
+        }
+    }
+
+    /**
+     * Builds a vertical wall along a chunk edge when its ceiling is higher
+     * than the neighboring chunk's ceiling (or vice versa).
+     * side: 0=north, 1=south, 2=west, 3=east.
+     */
+    private static void addCeilingRiser(BitSet positions, int startX, int startZ,
+                                        long seed, int chunkX, int chunkZ,
+                                        int roofY, int side) {
+        int neighborX = chunkX + (side == 2 ? -1 : side == 3 ? 1 : 0);
+        int neighborZ = chunkZ + (side == 0 ? -1 : side == 1 ? 1 : 0);
+        int neighborRoofY = getRoofY(seed, neighborX, neighborZ);
+        int lowerRoof = Math.min(roofY, neighborRoofY);
+        int upperRoof = Math.max(roofY, neighborRoofY);
+        if (upperRoof - lowerRoof <= 1) return;
+
+        for (int offset = 0; offset < 16; offset++) {
+            int x = side == 2 ? startX : side == 3 ? startX + 15 : startX + offset;
+            int z = side == 0 ? startZ : side == 1 ? startZ + 15 : startZ + offset;
+            for (int y = lowerRoof + 1; y < upperRoof; y++) {
+                mark(positions, startX, startZ, x, y, z);
             }
         }
     }
