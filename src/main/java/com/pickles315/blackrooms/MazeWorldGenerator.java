@@ -37,11 +37,15 @@ public final class MazeWorldGenerator {
         int startZ = MAZE_ORIGIN_Z + cellZ * CELL_SIZE;
         BlockPos.Mutable pos = new BlockPos.Mutable();
 
-        // Four-block constant tunnel height, with a solid floor and ceiling.
+        // Clear the interior so existing Overworld terrain cannot obstruct
+        // the maze. The roof encloses every passage and hides the sky.
         for (int x = 0; x < CELL_SIZE; x++) {
             for (int z = 0; z < CELL_SIZE; z++) {
                 set(level, pos, startX + x, MAZE_FLOOR_Y, startZ + z, Blocks.POLISHED_ANDESITE);
-                set(level, pos, startX + x, MAZE_FLOOR_Y + 4, startZ + z, Blocks.WHITE_CONCRETE);
+                for (int h = 1; h <= 3; h++) {
+                    set(level, pos, startX + x, MAZE_FLOOR_Y + h, startZ + z, Blocks.AIR);
+                }
+                set(level, pos, startX + x, MAZE_FLOOR_Y + 4, startZ + z, Blocks.BLACK_CONCRETE);
             }
         }
 
