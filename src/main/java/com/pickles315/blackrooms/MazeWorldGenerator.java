@@ -2,23 +2,29 @@ package com.pickles315.blackrooms;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.HashSet;
 import java.util.Set;
 
-/** Streams a deterministic, strictly horizontal maze in a remote Overworld region. */
+/**
+ * Generates the portal maze as actual Overworld geometry below Level 0.
+ * Because the tunnel is real chunk geometry, Minecraft's normal perspective,
+ * depth testing, fog and lighting show it through the floor opening without
+ * a second camera or a backend-specific framebuffer.
+ */
 public final class MazeWorldGenerator {
-    public static final int MAZE_FLOOR_Y = 80;
-    // A remote region inside the legal Overworld build height and world border.
-    public static final int MAZE_ORIGIN_X = 29_000_000;
-    public static final int MAZE_ORIGIN_Z = 29_000_000;
+    public static final int MAZE_FLOOR_Y = 300;
     public static final int CELL_SIZE = 4;
+    private static final int MAZE_CEILING_Y = MAZE_FLOOR_Y + 4;
     private static final Set<Long> GENERATED = new HashSet<>();
+    private static final Set<Long> PORTAL_SHAFTS = new HashSet<>();
 
     private MazeWorldGenerator() {}
 
+    /** Stream a square of maze cells around the player's current cell. */
     public static void prepare(ServerLevel level, int centerX, int centerZ, int radius) {
         long seed = level.getSeed();
         for (int x = centerX - radius; x <= centerX + radius; x++) {
@@ -32,28 +38,74 @@ public final class MazeWorldGenerator {
         }
     }
 
-    private static void generateCell(ServerLevel level, long seed, int cellX, int cellZ) {
-        int startX = MAZE_ORIGIN_X + cellX * CELL_SIZE;
-        int startZ = MAZE_ORIGIN_Z + cellZ * CELL_SIZE;
+    /**
+     * Builds the 2x2 vertical drop shaft and opens its bottom into the maze.
+     * The maze starts directly beneath the portal's exact world coordinates.
+     */
+    public static void preparePortal(ServerLevel level, int chunkX, int chunkZ) {
+        int portalX = chunkX * 16 + MazePortalPlacement.LOCAL_MIN;
+        int portalZ = chunkZ * 16 + MazePortalPlacement.LOCAL_MIN;
+        int centerCellX = Math.floorDiv(portalX + 1, CELL_SIZE);
+        int centerCellZ = Math.floorDiv(portalZ + 1, CELL_SIZE);
+
+        prepare(level, centerCellX, centerCellZ, 4);
+
+        long portalKey = level.getSeed() ^ ChunkPos.pack(chunkX, chunkZ)
+                ^ 0x6A09E667F3BCC909L;
+        synchronized (PORTAL_SHAFTS) {
+            if (!PORTAL_SHAFTS.add(portalKey)) return;
+        }
+
         BlockPos.Mutable pos = new BlockPos.Mutable();
 
-        // Clear the interior so existing Overworld terrain cannot obstruct
-        // the maze. The roof encloses every passage and hides the sky.
+        // Clear the 2x2 shaft from immediately under the Level 0 floor
+        // down to the maze ceiling. Four solid sides make it read as depth.
+        for (int y = MAZE_CEILING_Y + 1; y < RoomWorldGenerator.ROOM_FLOOR_Y; y++) {
+            for (int offset = 0; offset < MazePortalPlacement.SIZE; offset++) {
+                set(level, pos, portalX + offset, y, portalZ, Blocks.AIR);
+                set(level, pos, portalX + offset, y, portalZ + 1, Blocks.AIR);
+                set(level, pos, portalX, y, portalZ + offset, Blocks.AIR);
+                set(level, pos, portalX + 1, y, portalZ + offset, Blocks.AIR);
+
+                set(level, pos, portalX - 1, y, portalZ + offset, Blocks.BLACK_CONCRETE);
+                set(level, pos, portalX + 2, y, portalZ + offset, Blocks.BLACK_CONCRETE);
+                set(level, pos, portalX + offset, y, portalZ - 1, Blocks.BLACK_CONCRETE);
+                set(level, pos, portalX + offset, y, portalZ + 2, Blocks.BLACK_CONCRETE);
+            }
+        }
+
+        // Cut the exact 2x2 aperture through the maze ceiling. The player
+        // drops into a normal horizontal corridor and lands on its floor.
+        for (int x = 0; x < MazePortalPlacement.SIZE; x++) {
+            for (int z = 0; z < MazePortalPlacement.SIZE; z++) {
+                set(level, pos, portalX + x, MAZE_CEILING_Y, portalZ + z, Blocks.AIR);
+            }
+        }
+    }
+
+    private static void generateCell(ServerLevel level, long seed, int cellX, int cellZ) {
+        int startX = cellX * CELL_SIZE;
+        int startZ = cellZ * CELL_SIZE;
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+
+        // Three-block-tall walkable tunnel, with a solid floor and dark roof.
         for (int x = 0; x < CELL_SIZE; x++) {
             for (int z = 0; z < CELL_SIZE; z++) {
                 set(level, pos, startX + x, MAZE_FLOOR_Y, startZ + z, Blocks.POLISHED_ANDESITE);
                 for (int h = 1; h <= 3; h++) {
                     set(level, pos, startX + x, MAZE_FLOOR_Y + h, startZ + z, Blocks.AIR);
                 }
-                set(level, pos, startX + x, MAZE_FLOOR_Y + 4, startZ + z, Blocks.BLACK_CONCRETE);
+                set(level, pos, startX + x, MAZE_CEILING_Y, startZ + z, Blocks.BLACK_CONCRETE);
             }
         }
 
-        // Only horizontal N/S/E/W connections are possible. Each opening is 2 wide.
+        // Shared deterministic edges guarantee that neighboring cells agree.
+        // Only N/S/E/W openings are generated; there are no vertical branches.
         for (MazeTopology.Direction direction : MazeTopology.Direction.values()) {
             boolean open = MazeTopology.connected(seed, cellX, cellZ, direction);
             for (int offset = 0; offset < CELL_SIZE; offset++) {
                 if (open && (offset == 1 || offset == 2)) continue;
+
                 int x = switch (direction) {
                     case EAST -> startX + CELL_SIZE - 1;
                     case WEST -> startX;
@@ -64,6 +116,7 @@ public final class MazeWorldGenerator {
                     case NORTH -> startZ;
                     default -> startZ + offset;
                 };
+
                 for (int h = 1; h <= 3; h++) {
                     set(level, pos, x, MAZE_FLOOR_Y + h, z, Blocks.YELLOW_CONCRETE);
                 }
