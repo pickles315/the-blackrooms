@@ -5,9 +5,8 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Invisible, non-colliding marker occupying each cell of the 2x2 floor portal.
- * The dedicated portal renderer and traversal system will use this block state
- * to identify the aperture without confusing it with an ordinary air gap.
+ * Invisible, non-colliding aperture marker. The real maze geometry is built
+ * beneath it, so the opening displays a normal perspective view into the shaft.
  */
 public final class MazePortalBlock extends Block {
     public MazePortalBlock(Properties properties) {
