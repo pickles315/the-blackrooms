@@ -46,7 +46,6 @@ public final class Blackrooms implements ModInitializer {
             ResourceKey.create(Registries.BLOCK, MAZE_PORTAL_BLOCK_ID);
     public static final Block MAZE_PORTAL_BLOCK = new MazePortalBlock(
             BlockBehaviour.Properties.of()
-                    .noCollission()
                     .noOcclusion()
                     .setId(MAZE_PORTAL_BLOCK_KEY)
     );
