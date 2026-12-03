@@ -67,8 +67,9 @@ public final class MazeWorldGenerator {
                 set(level, pos, portalX, y, portalZ + offset, Blocks.AIR);
                 set(level, pos, portalX + 1, y, portalZ + offset, Blocks.AIR);
 
-                // The upper part stays a narrow shaft. Near the bottom it
-                // opens into a wider chamber so the maze is visible in depth.
+                // Keep the shaft walls only at its upper two layers.
+                // At the bottom the entry turns into the horizontal maze,
+                // so the main maze never has a direct line of sight to sky.
                 if (y >= RoomWorldGenerator.ROOM_FLOOR_Y - 2) {
                     set(level, pos, portalX - 1, y, portalZ + offset, Blocks.BLACK_CONCRETE);
                     set(level, pos, portalX + 2, y, portalZ + offset, Blocks.BLACK_CONCRETE);
@@ -78,12 +79,33 @@ public final class MazeWorldGenerator {
             }
         }
 
-        // Widen the lower end into a 6x6 viewing/landing chamber. Its sides
-        // still lead into the generated N/S/E/W maze, while the top remains
-        // the requested 2x2 opening in the Level 0 floor.
-        for (int x = -2; x < 4; x++) {
-            for (int z = -2; z < 4; z++) {
+        // Open only the 2x2 ceiling entrance. The passage immediately bends
+        // east and then north, hiding the shaft from the maze's sight lines.
+        for (int x = 0; x < MazePortalPlacement.SIZE; x++) {
+            for (int z = 0; z < MazePortalPlacement.SIZE; z++) {
                 set(level, pos, portalX + x, MAZE_CEILING_Y, portalZ + z, Blocks.AIR);
+                for (int h = 1; h <= 3; h++) {
+                    set(level, pos, portalX + x, MAZE_FLOOR_Y + h, portalZ + z, Blocks.AIR);
+                }
+            }
+        }
+
+        // Straight leg of the 2-wide, 3-high entry passage.
+        for (int x = 2; x <= 5; x++) {
+            for (int z = 0; z < MazePortalPlacement.SIZE; z++) {
+                for (int h = 1; h <= 3; h++) {
+                    set(level, pos, portalX + x, MAZE_FLOOR_Y + h, portalZ + z, Blocks.AIR);
+                }
+            }
+        }
+
+        // 90-degree bend into the horizontal maze. Its roof remains solid,
+        // so looking up from the maze shows darkness rather than the sky.
+        for (int z = -4; z <= -1; z++) {
+            for (int x = 4; x <= 5; x++) {
+                for (int h = 1; h <= 3; h++) {
+                    set(level, pos, portalX + x, MAZE_FLOOR_Y + h, portalZ + z, Blocks.AIR);
+                }
             }
         }
     }
