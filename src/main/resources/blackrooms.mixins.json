@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "SkyRendererMixin",
-    "FogRendererMixin"
+    "FogRendererMixin",
+    "BackroomsLightmapMixin"
   ],
   "injectors": {
     "defaultRequire": 1
