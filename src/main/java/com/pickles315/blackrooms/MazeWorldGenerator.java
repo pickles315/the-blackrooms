@@ -105,6 +105,21 @@ public final class MazeWorldGenerator {
                 }
             }
         }
+
+        // Give both legs proper side walls so the entrance is a real L-shaped
+        // tunnel rather than an open room with a hole in its ceiling.
+        for (int x = 2; x <= 3; x++) {
+            for (int h = 1; h <= 3; h++) {
+                set(level, portalX + x, MAZE_FLOOR_Y + h, portalZ - 1, Blocks.STONE);
+                set(level, portalX + x, MAZE_FLOOR_Y + h, portalZ + 2, Blocks.STONE);
+            }
+        }
+        for (int z = -4; z <= -1; z++) {
+            for (int h = 1; h <= 3; h++) {
+                set(level, portalX + 3, MAZE_FLOOR_Y + h, portalZ + z, Blocks.STONE);
+                set(level, portalX + 6, MAZE_FLOOR_Y + h, portalZ + z, Blocks.STONE);
+            }
+        }
     }
 
     private static void generateCell(ServerLevel level, long seed, int cellX, int cellZ) {
