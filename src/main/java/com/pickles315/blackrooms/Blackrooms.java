@@ -152,7 +152,7 @@ public final class Blackrooms implements ModInitializer {
                             player.setNoGravity(true);
                             player.setDeltaMovement(Vec3.ZERO);
                             player.teleportTo(level, player.getX(), 340.0, player.getZ(),
-                                    Set.of(), player.getYRot(), player.getXRot());
+                                    Set.of(), player.getYRot(), player.getXRot(), true);
                             noclip.stage = NoclipStage.WAITING_FOR_BACKROOMS;
                         } else if (noclip.stage == NoclipStage.WAITING_FOR_BACKROOMS) {
                             int chunkX = player.chunkPosition().x();
@@ -166,7 +166,7 @@ public final class Blackrooms implements ModInitializer {
                                 double landingX = noclip.openX + 0.5;
                                 double landingZ = noclip.openZ + 0.5;
                                 player.teleportTo(level, landingX, 340.0, landingZ,
-                                        Set.of(), player.getYRot(), player.getXRot());
+                                        Set.of(), player.getYRot(), player.getXRot(), true);
                                 for (int dx = 0; dx < 2; dx++) {
                                     for (int dz = 0; dz < 2; dz++) {
                                         level.setBlock(new BlockPos(noclip.openX + dx, noclip.roofY,
