@@ -3,7 +3,6 @@ package com.pickles315.blackrooms;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.HashSet;
@@ -56,25 +55,23 @@ public final class MazeWorldGenerator {
             if (!PORTAL_SHAFTS.add(portalKey)) return;
         }
 
-        BlockPos.Mutable pos = new BlockPos.Mutable();
-
         // Clear the 2x2 shaft from immediately under the Level 0 floor
         // down to the maze ceiling. Four solid sides make it read as depth.
         for (int y = MAZE_CEILING_Y + 1; y < RoomWorldGenerator.ROOM_FLOOR_Y; y++) {
             for (int offset = 0; offset < MazePortalPlacement.SIZE; offset++) {
-                set(level, pos, portalX + offset, y, portalZ, Blocks.AIR);
-                set(level, pos, portalX + offset, y, portalZ + 1, Blocks.AIR);
-                set(level, pos, portalX, y, portalZ + offset, Blocks.AIR);
-                set(level, pos, portalX + 1, y, portalZ + offset, Blocks.AIR);
+                set(level, portalX + offset, y, portalZ, Blocks.AIR);
+                set(level, portalX + offset, y, portalZ + 1, Blocks.AIR);
+                set(level, portalX, y, portalZ + offset, Blocks.AIR);
+                set(level, portalX + 1, y, portalZ + offset, Blocks.AIR);
 
                 // Keep the shaft walls only at its upper two layers.
                 // At the bottom the entry turns into the horizontal maze,
                 // so the main maze never has a direct line of sight to sky.
                 if (y >= RoomWorldGenerator.ROOM_FLOOR_Y - 2) {
-                    set(level, pos, portalX - 1, y, portalZ + offset, Blocks.BLACK_CONCRETE);
-                    set(level, pos, portalX + 2, y, portalZ + offset, Blocks.BLACK_CONCRETE);
-                    set(level, pos, portalX + offset, y, portalZ - 1, Blocks.BLACK_CONCRETE);
-                    set(level, pos, portalX + offset, y, portalZ + 2, Blocks.BLACK_CONCRETE);
+                    set(level, portalX - 1, y, portalZ + offset, Blocks.STONE);
+                    set(level, portalX + 2, y, portalZ + offset, Blocks.STONE);
+                    set(level, portalX + offset, y, portalZ - 1, Blocks.STONE);
+                    set(level, portalX + offset, y, portalZ + 2, Blocks.STONE);
                 }
             }
         }
@@ -83,9 +80,9 @@ public final class MazeWorldGenerator {
         // east and then north, hiding the shaft from the maze's sight lines.
         for (int x = 0; x < MazePortalPlacement.SIZE; x++) {
             for (int z = 0; z < MazePortalPlacement.SIZE; z++) {
-                set(level, pos, portalX + x, MAZE_CEILING_Y, portalZ + z, Blocks.AIR);
+                set(level, portalX + x, MAZE_CEILING_Y, portalZ + z, Blocks.AIR);
                 for (int h = 1; h <= 3; h++) {
-                    set(level, pos, portalX + x, MAZE_FLOOR_Y + h, portalZ + z, Blocks.AIR);
+                    set(level, portalX + x, MAZE_FLOOR_Y + h, portalZ + z, Blocks.AIR);
                 }
             }
         }
@@ -94,7 +91,7 @@ public final class MazeWorldGenerator {
         for (int x = 2; x <= 5; x++) {
             for (int z = 0; z < MazePortalPlacement.SIZE; z++) {
                 for (int h = 1; h <= 3; h++) {
-                    set(level, pos, portalX + x, MAZE_FLOOR_Y + h, portalZ + z, Blocks.AIR);
+                    set(level, portalX + x, MAZE_FLOOR_Y + h, portalZ + z, Blocks.AIR);
                 }
             }
         }
@@ -104,7 +101,7 @@ public final class MazeWorldGenerator {
         for (int z = -4; z <= -1; z++) {
             for (int x = 4; x <= 5; x++) {
                 for (int h = 1; h <= 3; h++) {
-                    set(level, pos, portalX + x, MAZE_FLOOR_Y + h, portalZ + z, Blocks.AIR);
+                    set(level, portalX + x, MAZE_FLOOR_Y + h, portalZ + z, Blocks.AIR);
                 }
             }
         }
@@ -113,16 +110,14 @@ public final class MazeWorldGenerator {
     private static void generateCell(ServerLevel level, long seed, int cellX, int cellZ) {
         int startX = cellX * CELL_SIZE;
         int startZ = cellZ * CELL_SIZE;
-        BlockPos.Mutable pos = new BlockPos.Mutable();
-
         // Three-block-tall walkable tunnel, with a solid floor and dark roof.
         for (int x = 0; x < CELL_SIZE; x++) {
             for (int z = 0; z < CELL_SIZE; z++) {
-                set(level, pos, startX + x, MAZE_FLOOR_Y, startZ + z, Blocks.POLISHED_ANDESITE);
+                set(level, startX + x, MAZE_FLOOR_Y, startZ + z, Blocks.POLISHED_ANDESITE);
                 for (int h = 1; h <= 3; h++) {
-                    set(level, pos, startX + x, MAZE_FLOOR_Y + h, startZ + z, Blocks.AIR);
+                    set(level, startX + x, MAZE_FLOOR_Y + h, startZ + z, Blocks.AIR);
                 }
-                set(level, pos, startX + x, MAZE_CEILING_Y, startZ + z, Blocks.BLACK_CONCRETE);
+                set(level, startX + x, MAZE_CEILING_Y, startZ + z, Blocks.STONE);
             }
         }
 
@@ -145,14 +140,14 @@ public final class MazeWorldGenerator {
                 };
 
                 for (int h = 1; h <= 3; h++) {
-                    set(level, pos, x, MAZE_FLOOR_Y + h, z, Blocks.YELLOW_CONCRETE);
+                    set(level, x, MAZE_FLOOR_Y + h, z, Blocks.POLISHED_ANDESITE);
                 }
             }
         }
     }
 
-    private static void set(ServerLevel level, BlockPos.Mutable pos, int x, int y, int z, Block block) {
-        pos.set(x, y, z);
+    private static void set(ServerLevel level, int x, int y, int z, net.minecraft.world.level.block.Block block) {
+        BlockPos pos = new BlockPos(x, y, z);
         if (!level.getBlockState(pos).is(block)) {
             level.setBlock(pos, block.defaultBlockState(), 3);
         }
