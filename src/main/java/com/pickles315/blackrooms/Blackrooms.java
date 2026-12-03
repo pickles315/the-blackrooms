@@ -122,13 +122,14 @@ public final class Blackrooms implements ModInitializer {
                         if (MazePortalPlacement.hasPortal(level.getSeed(), chunkX, chunkZ)
                                 && MazePortalPlacement.isOpening(localX, localZ)) {
                             MazeWorldGenerator.prepare(level, 0, 0, 3);
-                            player.teleportTo(level, 1.5, MazeWorldGenerator.MAZE_FLOOR_Y + 1.0,
-                                    1.5, Collections.emptySet(), player.getYRot(), 0.0F, true);
+                            player.teleportTo(level, MazeWorldGenerator.MAZE_ORIGIN_X + 1.5,
+                                    MazeWorldGenerator.MAZE_FLOOR_Y + 1.0,
+                                    MazeWorldGenerator.MAZE_ORIGIN_Z + 1.5, Collections.emptySet(), player.getYRot(), 0.0F, true);
                         }
                     } else if (y >= MazeWorldGenerator.MAZE_FLOOR_Y - 5
                             && y <= MazeWorldGenerator.MAZE_FLOOR_Y + 8) {
-                        int cellX = Math.floorDiv((int) Math.floor(player.getX()), MazeWorldGenerator.CELL_SIZE);
-                        int cellZ = Math.floorDiv((int) Math.floor(player.getZ()), MazeWorldGenerator.CELL_SIZE);
+                        int cellX = Math.floorDiv((int) Math.floor(player.getX()) - MazeWorldGenerator.MAZE_ORIGIN_X, MazeWorldGenerator.CELL_SIZE);
+                        int cellZ = Math.floorDiv((int) Math.floor(player.getZ()) - MazeWorldGenerator.MAZE_ORIGIN_Z, MazeWorldGenerator.CELL_SIZE);
                         MazeWorldGenerator.prepare(level, cellX, cellZ, 3);
                     }
                 }
