@@ -62,10 +62,20 @@ public final class RoomWorldGenerator {
         int wallHeight = biome == RoomBiome.HIGH_CEILINGS ? HIGH_WALL_HEIGHT : WALL_HEIGHT;
         int roofY = biome == RoomBiome.HIGH_CEILINGS ? HIGH_ROOM_ROOF_Y : ROOM_ROOF_Y;
         
-        // The continuous floor makes the generated area feel like one vast place.
+        // Keep a deterministic 2x2 aperture in rare portal chunks.
+        // The portal block is inserted later by placeBlock; omitting these
+        // positions here prevents the normal Backrooms floor from covering it.
+        boolean portalChunk = MazePortalPlacement.hasPortal(seed, chunkX, chunkZ);
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                mark(positions, startX, startZ, startX + x, ROOM_FLOOR_Y, startZ + z);
+                boolean portalOpening = portalChunk
+                        && x >= MazePortalPlacement.LOCAL_MIN
+                        && x < MazePortalPlacement.LOCAL_MIN + MazePortalPlacement.SIZE
+                        && z >= MazePortalPlacement.LOCAL_MIN
+                        && z < MazePortalPlacement.LOCAL_MIN + MazePortalPlacement.SIZE;
+                if (!portalOpening) {
+                    mark(positions, startX, startZ, startX + x, ROOM_FLOOR_Y, startZ + z);
+                }
             }
         }
 
@@ -148,7 +158,9 @@ public final class RoomWorldGenerator {
 
     private static List<BlockPos> toPlan(BitSet positions, int startX, int startZ) {
         List<BlockPos> plan = new ArrayList<>(positions.cardinality());
-        BlockPos completionMarker = new BlockPos(startX + 8, ROOM_FLOOR_Y, startZ + 8);
+        // Use a corner floor block as the completion marker; the chunk center
+        // is reserved for the 2x2 portal aperture in portal chunks.
+        BlockPos completionMarker = new BlockPos(startX, ROOM_FLOOR_Y, startZ);
         for (int index = positions.nextSetBit(0); index >= 0; index = positions.nextSetBit(index + 1)) {
             int layer = index / 256;
             int cell = index % 256;
@@ -328,8 +340,18 @@ public final class RoomWorldGenerator {
     }
 
     public static void placeBlock(ServerLevel level, BlockPos pos) {
-        // The Backrooms roof is stone. Its special visibility and shadow
-        // behavior will be handled by the client rendering system later.
+        int chunkX = Math.floorDiv(pos.getX(), 16);
+        int chunkZ = Math.floorDiv(pos.getZ(), 16);
+        int localX = Math.floorMod(pos.getX(), 16);
+        int localZ = Math.floorMod(pos.getZ(), 16);
+
+        if (pos.getY() == ROOM_FLOOR_Y
+                && MazePortalPlacement.hasPortal(level.getSeed(), chunkX, chunkZ)
+                && MazePortalPlacement.isOpening(localX, localZ)) {
+            level.setBlock(pos, Blackrooms.MAZE_PORTAL_BLOCK.defaultBlockState(), 2);
+            return;
+        }
+
         level.setBlock(pos, Blackrooms.BACKROOMS_BLOCK.defaultBlockState(), 2);
     }
 
