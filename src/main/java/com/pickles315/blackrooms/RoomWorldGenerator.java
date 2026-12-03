@@ -68,14 +68,9 @@ public final class RoomWorldGenerator {
         boolean portalChunk = MazePortalPlacement.hasPortal(seed, chunkX, chunkZ);
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                boolean portalOpening = portalChunk
-                        && x >= MazePortalPlacement.LOCAL_MIN
-                        && x < MazePortalPlacement.LOCAL_MIN + MazePortalPlacement.SIZE
-                        && z >= MazePortalPlacement.LOCAL_MIN
-                        && z < MazePortalPlacement.LOCAL_MIN + MazePortalPlacement.SIZE;
-                if (!portalOpening) {
-                    mark(positions, startX, startZ, startX + x, ROOM_FLOOR_Y, startZ + z);
-                }
+                // Include the aperture positions in the plan: placeBlock swaps
+                // these four floor blocks for the invisible portal markers.
+                mark(positions, startX, startZ, startX + x, ROOM_FLOOR_Y, startZ + z);
             }
         }
 
