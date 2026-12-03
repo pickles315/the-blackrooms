@@ -51,6 +51,12 @@ public final class RoomWorldGenerator {
     private RoomWorldGenerator() {
     }
 
+    /** Returns the deterministic ceiling height for the room style in a chunk. */
+    public static int getRoofY(long seed, int chunkX, int chunkZ) {
+        return biomeAt(seed, chunkX, chunkZ) == RoomBiome.HIGH_CEILINGS
+                ? HIGH_ROOM_ROOF_Y : ROOM_ROOF_Y;
+    }
+
     /** Creates a deterministic block placement plan; placement is spread across server ticks. */
     public static List<BlockPos> createPlan(long seed, int chunkX, int chunkZ) {
         BitSet positions = new BitSet((MAX_GENERATED_LAYER + 1) * 16 * 16);
