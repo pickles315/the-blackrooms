@@ -205,7 +205,7 @@ public final class RoomWorldGenerator {
                     + random.nextInt(Math.max(1, length - DOOR_WIDTH - 1));
 
             for (int offset = start; offset < Math.min(16, start + length); offset++) {
-                for (int height = 1; height <= WALL_HEIGHT; height++) {
+                for (int height = 1; height <= wallHeight; height++) {
                     if (doorway && offset >= doorStart && offset < doorStart + DOOR_WIDTH
                             && height <= DOOR_HEIGHT) {
                         continue;
