@@ -10,7 +10,10 @@ import java.util.Set;
 
 /** Streams a deterministic, strictly horizontal maze in a remote Overworld region. */
 public final class MazeWorldGenerator {
-    public static final int MAZE_FLOOR_Y = 1000;
+    public static final int MAZE_FLOOR_Y = 80;
+    // A remote region inside the legal Overworld build height and world border.
+    public static final int MAZE_ORIGIN_X = 29_000_000;
+    public static final int MAZE_ORIGIN_Z = 29_000_000;
     public static final int CELL_SIZE = 4;
     private static final Set<Long> GENERATED = new HashSet<>();
 
@@ -30,8 +33,8 @@ public final class MazeWorldGenerator {
     }
 
     private static void generateCell(ServerLevel level, long seed, int cellX, int cellZ) {
-        int startX = cellX * CELL_SIZE;
-        int startZ = cellZ * CELL_SIZE;
+        int startX = MAZE_ORIGIN_X + cellX * CELL_SIZE;
+        int startZ = MAZE_ORIGIN_Z + cellZ * CELL_SIZE;
         BlockPos.Mutable pos = new BlockPos.Mutable();
 
         // Four-block constant tunnel height, with a solid floor and ceiling.
