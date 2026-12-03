@@ -35,6 +35,7 @@ public final class Blackrooms implements ModInitializer {
     public static final Block BACKROOMS_BLOCK = new BackroomsBlock(
             BlockBehaviour.Properties.ofFullCopy(Blocks.STONE)
                     .noOcclusion()
+                    .forceSolidOff()
                     .isViewBlocking((state, level, pos) -> false)
                     .setId(BACKROOMS_BLOCK_KEY)
     );
