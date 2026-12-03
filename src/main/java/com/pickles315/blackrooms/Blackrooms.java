@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.Collections;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -121,15 +120,15 @@ public final class Blackrooms implements ModInitializer {
                         int localZ = Math.floorMod(blockZ, 16);
                         if (MazePortalPlacement.hasPortal(level.getSeed(), chunkX, chunkZ)
                                 && MazePortalPlacement.isOpening(localX, localZ)) {
-                            MazeWorldGenerator.prepare(level, 0, 0, 3);
-                            player.teleportTo(level, MazeWorldGenerator.MAZE_ORIGIN_X + 1.5,
-                                    MazeWorldGenerator.MAZE_FLOOR_Y + 1.0,
-                                    MazeWorldGenerator.MAZE_ORIGIN_Z + 1.5, Collections.emptySet(), player.getYRot(), 0.0F, true);
+                            // Build a real 3D shaft and the maze directly below this
+                            // opening. No camera trick or dimension/coordinate jump:
+                            // vanilla renders the geometry through the 2x2 hole.
+                            MazeWorldGenerator.preparePortal(level, chunkX, chunkZ);
                         }
-                    } else if (y >= MazeWorldGenerator.MAZE_FLOOR_Y - 5
-                            && y <= MazeWorldGenerator.MAZE_FLOOR_Y + 8) {
-                        int cellX = Math.floorDiv((int) Math.floor(player.getX()) - MazeWorldGenerator.MAZE_ORIGIN_X, MazeWorldGenerator.CELL_SIZE);
-                        int cellZ = Math.floorDiv((int) Math.floor(player.getZ()) - MazeWorldGenerator.MAZE_ORIGIN_Z, MazeWorldGenerator.CELL_SIZE);
+                    } else if (y >= MazeWorldGenerator.MAZE_FLOOR_Y - 8
+                            && y <= RoomWorldGenerator.ROOM_FLOOR_Y + 2) {
+                        int cellX = Math.floorDiv((int) Math.floor(player.getX()), MazeWorldGenerator.CELL_SIZE);
+                        int cellZ = Math.floorDiv((int) Math.floor(player.getZ()), MazeWorldGenerator.CELL_SIZE);
                         MazeWorldGenerator.prepare(level, cellX, cellZ, 3);
                     }
                 }
