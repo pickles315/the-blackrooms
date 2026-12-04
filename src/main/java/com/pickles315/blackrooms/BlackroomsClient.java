@@ -19,9 +19,9 @@ public final class BlackroomsClient implements ClientModInitializer {
     private static final Identifier FLUORESCENT_BLOOM_ID =
             Identifier.fromNamespaceAndPath(Blackrooms.MOD_ID, "fluorescent_bloom");
     private static final Map<String, Float> FLUORESCENT_BLOOM_PARAMETERS = Map.of(
-            "intensity", 0.20f,
-            "threshold", 0.62f,
-            "radius", 2.4f
+            "intensity", 0.90f,
+            "threshold", 0.45f,
+            "radius", 4.0f
     );
     private static final String FLUORESCENT_BLOOM_DEFINITION = """
             {
@@ -31,9 +31,9 @@ public final class BlackroomsClient implements ClientModInitializer {
               "loop": false,
               "fade_ticks": 0,
               "params": {
-                "intensity": 0.20,
-                "threshold": 0.62,
-                "radius": 2.4
+                "intensity": 0.90,
+                "threshold": 0.45,
+                "radius": 4.0
               }
             }
             """;
@@ -57,8 +57,8 @@ public final class BlackroomsClient implements ClientModInitializer {
                 && client.player.getY() <= BLOOM_MAX_Y;
 
         if (inBackrooms && !bloomActive) {
-            // Negative duration keeps the subtle bloom active for the whole visit.
-            // The high threshold keeps the effect focused on the bright white fixtures.
+            // Keep a strong bloom active for the whole visit. The lower threshold
+            // and wider radius make bright fluorescent panels produce a visible halo.
             bloomActive = VFXAPI.playEffect(FLUORESCENT_BLOOM_ID, -1, FLUORESCENT_BLOOM_PARAMETERS);
         } else if (!inBackrooms && bloomActive) {
             VFXAPI.stopEffect(FLUORESCENT_BLOOM_ID);
