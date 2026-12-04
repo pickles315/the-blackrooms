@@ -4,7 +4,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Stone-looking Backrooms block with height-based client visibility. */
+/** Backrooms structural block with height-based client visibility. */
 public final class BackroomsBlock extends Block {
     public BackroomsBlock(Properties properties) {
         super(properties);
