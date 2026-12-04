@@ -385,7 +385,22 @@ public final class RoomWorldGenerator {
             return;
         }
 
-        level.setBlock(pos, Blackrooms.BACKROOMS_BLOCK.defaultBlockState(), 2);
+        int roofY = getRoofY(level.getSeed(), chunkX, chunkZ);
+        if (pos.getY() == roofY && shouldPlaceFluorescentLight(level.getSeed(), pos.getX(), pos.getZ())) {
+            level.setBlock(pos, Blackrooms.FLUORESCENT_LIGHT_BLOCK.defaultBlockState(), 2);
+        } else if (pos.getY() == ROOM_FLOOR_Y || pos.getY() == roofY) {
+            level.setBlock(pos, Blackrooms.BACKROOMS_BLOCK.defaultBlockState(), 2);
+        } else {
+            level.setBlock(pos, Blackrooms.BACKROOMS_WALL_BLOCK.defaultBlockState(), 2);
+        }
+    }
+
+    /** Deterministic 4-by-4 ceiling-light grid with a 25% chance for each fixture to be missing. */
+    private static boolean shouldPlaceFluorescentLight(long seed, int x, int z) {
+        if (Math.floorMod(x, 4) != 1 || Math.floorMod(z, 4) != 1) return false;
+        long fixtureSeed = mix(seed ^ (long) x * 341873128712L
+                ^ (long) z * 132897987541L ^ 0x5DEECE66DL);
+        return unit(fixtureSeed) >= 0.25;
     }
 
     private static long mix(long value) {
