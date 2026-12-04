@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.CreativeModeTabs;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.commands.Commands;
@@ -142,7 +142,7 @@ public final class Blackrooms implements ModInitializer {
         registerBlockItem(BACKROOMS_BLOCK_ID, BACKROOMS_BLOCK);
         registerBlockItem(BACKROOMS_WALL_BLOCK_ID, BACKROOMS_WALL_BLOCK);
         registerBlockItem(FLUORESCENT_LIGHT_BLOCK_ID, FLUORESCENT_LIGHT_BLOCK);
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.BUILDING_BLOCKS).register(entries -> {
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(entries -> {
             entries.accept(BACKROOMS_BLOCK);
             entries.accept(BACKROOMS_WALL_BLOCK);
             entries.accept(FLUORESCENT_LIGHT_BLOCK);
