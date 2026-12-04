@@ -8,6 +8,10 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.commands.Commands;
@@ -43,6 +47,31 @@ public final class Blackrooms implements ModInitializer {
                     .forceSolidOff()
                     .isViewBlocking((state, level, pos) -> false)
                     .setId(BACKROOMS_BLOCK_KEY)
+    );
+
+    private static final Identifier BACKROOMS_WALL_BLOCK_ID =
+            Identifier.fromNamespaceAndPath(MOD_ID, "backrooms_wall");
+    private static final ResourceKey<Block> BACKROOMS_WALL_BLOCK_KEY =
+            ResourceKey.create(Registries.BLOCK, BACKROOMS_WALL_BLOCK_ID);
+    public static final Block BACKROOMS_WALL_BLOCK = new BackroomsBlock(
+            BlockBehaviour.Properties.ofFullCopy(Blocks.STONE)
+                    .noOcclusion()
+                    .forceSolidOff()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .setId(BACKROOMS_WALL_BLOCK_KEY)
+    );
+
+    private static final Identifier FLUORESCENT_LIGHT_BLOCK_ID =
+            Identifier.fromNamespaceAndPath(MOD_ID, "fluorescent_light");
+    private static final ResourceKey<Block> FLUORESCENT_LIGHT_BLOCK_KEY =
+            ResourceKey.create(Registries.BLOCK, FLUORESCENT_LIGHT_BLOCK_ID);
+    public static final Block FLUORESCENT_LIGHT_BLOCK = new BackroomsBlock(
+            BlockBehaviour.Properties.ofFullCopy(Blocks.STONE)
+                    .noOcclusion()
+                    .forceSolidOff()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .lightLevel(state -> 15)
+                    .setId(FLUORESCENT_LIGHT_BLOCK_KEY)
     );
 
     private static final Identifier MAZE_PORTAL_BLOCK_ID =
@@ -105,6 +134,19 @@ public final class Blackrooms implements ModInitializer {
                         })));
         net.minecraft.core.Registry.register(BuiltInRegistries.BLOCK,
                 BACKROOMS_BLOCK_ID, BACKROOMS_BLOCK);
+        net.minecraft.core.Registry.register(BuiltInRegistries.BLOCK,
+                BACKROOMS_WALL_BLOCK_ID, BACKROOMS_WALL_BLOCK);
+        net.minecraft.core.Registry.register(BuiltInRegistries.BLOCK,
+                FLUORESCENT_LIGHT_BLOCK_ID, FLUORESCENT_LIGHT_BLOCK);
+
+        registerBlockItem(BACKROOMS_BLOCK_ID, BACKROOMS_BLOCK);
+        registerBlockItem(BACKROOMS_WALL_BLOCK_ID, BACKROOMS_WALL_BLOCK);
+        registerBlockItem(FLUORESCENT_LIGHT_BLOCK_ID, FLUORESCENT_LIGHT_BLOCK);
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.BUILDING_BLOCKS).register(entries -> {
+            entries.accept(BACKROOMS_BLOCK);
+            entries.accept(BACKROOMS_WALL_BLOCK);
+            entries.accept(FLUORESCENT_LIGHT_BLOCK);
+        });
         net.minecraft.core.Registry.register(BuiltInRegistries.BLOCK,
                 MAZE_PORTAL_BLOCK_ID, MAZE_PORTAL_BLOCK);
 
@@ -248,6 +290,12 @@ public final class Blackrooms implements ModInitializer {
             }
             if (queue.isEmpty()) PENDING.remove(level);
         });
+    }
+
+    private static void registerBlockItem(Identifier id, Block block) {
+        ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id);
+        Item item = new BlockItem(block, new Item.Properties().setId(itemKey));
+        net.minecraft.core.Registry.register(BuiltInRegistries.ITEM, id, item);
     }
 
     private static GenerationTask nearestTask(ServerLevel level, List<GenerationTask> tasks) {
