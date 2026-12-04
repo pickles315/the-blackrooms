@@ -70,7 +70,7 @@ public final class Blackrooms implements ModInitializer {
                     .noOcclusion()
                     .forceSolidOff()
                     .isViewBlocking((state, level, pos) -> false)
-                    .lightLevel(state -> 15)
+                    .lightLevel(state -> 10)
                     .setId(FLUORESCENT_LIGHT_BLOCK_KEY)
     );
 
