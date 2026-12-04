@@ -24,7 +24,7 @@ dependencies {
 
     // Bundle VFX Weaver so fluorescent bloom works without asking players
     // to install another mod or use a shader pack.
-    modImplementation "maven.modrinth:HBhB8m4j:vCyBDsgQ"
+    implementation "maven.modrinth:HBhB8m4j:vCyBDsgQ"
     include "maven.modrinth:HBhB8m4j:vCyBDsgQ"
 }
 
